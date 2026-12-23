@@ -1,0 +1,11 @@
+# The program where the WebView2 part of Windows does not start: does it say so? Its message is read, then closed at once.
+param($exe, $homeDir)
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class W { public delegate bool P(IntPtr h, IntPtr l); [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l); [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr w, P p, IntPtr l); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint id); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr a, IntPtr b);
+  static string T(IntPtr h) { var s = new StringBuilder(2000); GetWindowText(h, s, 2000); return s.ToString(); }
+  public static string Read(uint id) { string o = null; EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); var k = new StringBuilder(100); GetClassName(h, k, 100); if (p == id && k.ToString() == "#32770" && IsWindowVisible(h)) { var a = new List<string>(); a.Add("title: " + T(h)); EnumChildWindows(h, (c, m) => { var t = T(c); if (t != "") a.Add(t.Replace("\n", " / ")); return true; }, IntPtr.Zero); o = string.Join(" | ", a); PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); return false; } return true; }, IntPtr.Zero); return o; } }
+'@
+$i = New-Object System.Diagnostics.ProcessStartInfo $exe; $i.UseShellExecute = $false; $i.EnvironmentVariables['RELIEF_HOME'] = $homeDir; $i.EnvironmentVariables['WEBVIEW2_BROWSER_EXECUTABLE_FOLDER'] = 'C:\no such folder'
+$p = [System.Diagnostics.Process]::Start($i); $t = [Diagnostics.Stopwatch]::StartNew(); $r = $null; while (-not $r -and $t.ElapsedMilliseconds -lt 15000 -and -not $p.HasExited) { $r = [W]::Read($p.Id); Start-Sleep -Milliseconds 60 }
+"message after $($t.ElapsedMilliseconds) ms: $r"; "closed by itself after it: $($p.WaitForExit(4000)), code $($p.ExitCode)"; if (-not $p.HasExited) { $p.Kill() }

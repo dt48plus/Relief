@@ -1,0 +1,5 @@
+import fs from 'fs'; import { open, ok, tree, home, end } from './drive.mjs'; const mine = () => tree(home).filter(f => !f.startsWith('own/view'));
+let p = await open(); ok('the saved material is back', JSON.stringify(await p.evaluate(() => app.state.lib.map(l => [l.name, l.saved]))) === '[["Cliff",true]]' || (console.log(await p.evaluate(() => app.state.lib.map(l => [l.name, l.saved]))), false)); await p.go('Library'); await p.still(700); await p.shot('b1');
+console.log(await p.evaluate(async () => { const r = []; for (const [f] of [...app.late]) r.push(f); try { r.push(await (await api('delete', { name: '~none' })).text()); } catch (e) { r.push(e.message); } return [r, [...app.disk.keys()]]; }));
+const id = await p.evaluate(() => app.state.lib.find(l => l.saved).id), t = Date.now(); await p.evaluate(id => app.bring(id), id); await p.waitForFunction(() => app.state.tab === 'mat'); console.log('opened from the disk in', Date.now() - t, 'ms'); await p.still(600); await p.shot('b2'); p.clean();
+await p.go('Save'); await p.still(); await p.shot('b3'); await p.keyboard.press('Escape'); console.log(mine()); await p.shut(); console.log(mine()); end();

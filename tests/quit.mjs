@@ -1,0 +1,2 @@
+import { open, ok, tree, home, end } from './drive.mjs';
+let p = await open(); console.log(await p.evaluate(async () => { const id = app.state.lib.find(l => !l.saved)?.id; if (id) app.drop(id); await new Promise(r => setTimeout(r, 100)); await app.queue; const a = [...app.late.keys()], b = [...app.disk.keys()]; let e = ''; try { await app.sweep(true); } catch (x) { e = x.message; } return [id, a, b, e, [...app.late.keys()], [...app.disk.keys()]]; })); console.log(tree(home)); await p.shut(); end();
