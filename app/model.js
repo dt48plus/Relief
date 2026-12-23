@@ -21,7 +21,7 @@
     number.end = i; return s * (e < 0 ? e >= -22 ? v / TEN[-e] : v * 10 ** e : e ? v * 10 ** e : v);
   }
   // ---- OBJ
-  function obj(b) {
+  function obj(b) {                                            // the format does not say which way is up: Y, as nearly everybody writes it, unless the model stands on zero in Z and not in Y
     const P = new List(), T = new List(), N = new List(), Q = [], n = b.length; let part = null, name = '', i = 0; const open = () => part || (Q.push(part = { name, count: new List(Int32Array), p: new List(Int32Array), t: new List(Int32Array), n: new List(Int32Array) }), part);
     const blank = () => { while (i < n) if (b[i] === 32 || b[i] === 9 || b[i] === 13) i++; else if (b[i] === 92 && (b[i + 1] === 10 || b[i + 1] === 13)) i += b[i + 1] === 13 ? 3 : 2; else break; }, line = () => { while (i < n && b[i] !== 10) i++; i++; }, some = (l, k) => { let j = 0; for (; j < k; j++) { blank(); const v = number(b, i); if (number.end === i) break; i = number.end; l.push(v); } for (; j < k; j++) l.push(0); };
     while (i < n) {
@@ -33,7 +33,8 @@
       }
       line();
     }
-    return { up: 'y', parts: Q.map(q => ({ name: q.name, P: P.all, count: q.count.all, index: q.p.all, uv: q.t.all.every(v => v >= 0) ? { a: T.all, of: q.t.all } : null, normal: q.n.all.every(v => v >= 0) ? { a: N.all, of: q.n.all } : null, M: I4 })) };
+    const A = P.all, lo = [1e30, 1e30, 1e30], hi = [-1e30, -1e30, -1e30]; for (let k = 0; k < A.length; k++) { const v = A[k], j = k % 3; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; } const base = j => Math.abs(lo[j]) < .012 * (hi[j] - lo[j]);
+    return { up: base(2) && !base(1) ? 'z' : 'y', parts: Q.map(q => ({ name: q.name, P: A, count: q.count.all, index: q.p.all, uv: q.t.all.every(v => v >= 0) ? { a: T.all, of: q.t.all } : null, normal: q.n.all.every(v => v >= 0) ? { a: N.all, of: q.n.all } : null, M: I4 })) };
   }
   // ---- FBX: a tree of nodes, the same in both ways of writing it: { n: name, p: values, c: children }.
   const inflate = async (b, how) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(how))).arrayBuffer());
@@ -228,14 +229,14 @@
     for (let i = 0; i < tris * 9; i += 3) { C[i] = (C[i] - (x0 + x1) / 2) * s; C[i + 1] = (C[i + 1] - y0) * s - 1; C[i + 2] = (C[i + 2] - (z0 + z1) / 2) * s; } const sunk = stand(C, tris, S[1] * s); if (sunk) for (let i = 1; i < tris * 9; i += 3) C[i] -= sunk; for (let i = 0; i < tris * 3; i++) W[i] = weld.at(bits(C[i * 3] + 0), bits(C[i * 3 + 1] + 0), bits(C[i * 3 + 2] + 0));
     shade(C, CN, W, weld.n, tris);
     { let w = 0, u = 0; for (let i = 0; i < tris; i++) if (has[i]) { w += Math.hypot(...side(C, i)) / 2; u += Math.abs(area(CU, i)); } for (let i = 0; i < tris; i++) if (has[i] && Math.abs(area(CU, i)) * w < Math.hypot(...side(C, i)) / 2 * u * 1e-4) has[i] = 0; }      // a face whose uv are one point or one line would show a smear
-    // no usable uv: straight through the box, the way the cube has them
-    const TAU = 2 * Math.PI; for (let i = 0; i < tris; i++) if (!has[i]) { const n = side(C, i), a = Math.abs(n[0]) > Math.abs(n[1]) ? Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2 : Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2, d = n[a] < 0 ? -1 : 1; for (let j = 0; j < 3; j++) { const o = i * 9 + j * 3, x = C[o], y = C[o + 1], z = C[o + 2]; CU[i * 6 + j * 2] = (a === 0 ? -z * d : a === 1 ? x : x * d) / TAU; CU[i * 6 + j * 2 + 1] = (a === 1 ? -z * d : y) / TAU; } }
-    // a tile of the material keeps a sensible size whatever the uv of the file are worth: only whole steps, so that what repeats still does
-    let aw = 0, au = 0; for (let i = 0; i < tris; i++) if (has[i]) { aw += Math.hypot(...side(C, i)) / 2; au += Math.abs(area(CU, i)); } if (au > 0) { const R = Math.sqrt(aw / au) / TAU, k = R < .22 ? 1 / Math.round(.45 / R) : R > .9 ? Math.round(R / .5) : 1; if (k !== 1) for (let i = 0; i < tris; i++) if (has[i]) for (let j = 0; j < 6; j++) CU[i * 6 + j] *= k; }
+    // no usable uv: straight through the box, the way the cube has them but half as large: about what a model with uv gets below
+    const TAU = 2 * Math.PI; for (let i = 0; i < tris; i++) if (!has[i]) { const n = side(C, i), a = Math.abs(n[0]) > Math.abs(n[1]) ? Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2 : Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2, d = n[a] < 0 ? -1 : 1; for (let j = 0; j < 3; j++) { const o = i * 9 + j * 3, x = C[o], y = C[o + 1], z = C[o + 2]; CU[i * 6 + j * 2] = (a === 0 ? -z * d : a === 1 ? x : x * d) / Math.PI; CU[i * 6 + j * 2 + 1] = (a === 1 ? -z * d : y) / Math.PI; } }
+    // a tile of the material keeps a sensible size whatever the uv of the file are worth: by halves or by whole numbers, so that what repeats still does
+    let aw = 0, au = 0; for (let i = 0; i < tris; i++) if (has[i]) { aw += Math.hypot(...side(C, i)) / 2; au += Math.abs(area(CU, i)); } if (au > 0) { const R = Math.sqrt(aw / au) / TAU, k = R < .3 ? .5 ** Math.max(1, Math.round(Math.log2(.5 / R))) : R > .8 ? Math.round(R / .5) : 1; if (k !== 1) for (let i = 0; i < tris; i++) if (has[i]) for (let j = 0; j < 6; j++) CU[i * 6 + j] *= k; }
     // points that are the same in every way are one
     const same = new Table(7, tris * 1.2 | 0), X = new Int32Array(tris * 3), V = new List(Float32Array, 9 * 4096), Vw = new List(Int32Array, 4096); for (let i = 0; i < tris; i++) { const h = area(CU, i) < 0 ? 1 : 0; for (let j = 0; j < 3; j++) { const c = i * 3 + j, o = c * 3, u = CU[c * 2], v = CU[c * 2 + 1], e = same.at(W[c], Math.round(CN[o] * 400), Math.round(CN[o + 1] * 400), Math.round(CN[o + 2] * 400), bits(u + 0), bits(v + 0), h); X[c] = e; if (same.fresh) { V.push(C[o]); V.push(C[o + 1]); V.push(C[o + 2]); V.push(CN[o]); V.push(CN[o + 1]); V.push(CN[o + 2]); V.push(u); V.push(v); V.push(h); Vw.push(W[c]); } } }
     const fine = split(V, Vw, X, weld.n, Math.max(tris, most)), made = finish(fine), h = (y1 - y0) * s - sunk, r = Math.hypot(S[0], S[2]) * s / 2;
-    return { ...made, info: { triangles: tris, drawn: made.X.length / 3, uv: anyUv > tris / 2, height: h, radius: r, middle: [0, h / 2 - 1, 0], size: S.map(v => v * s), spots: spots(C, tris) } };
+    return { ...made, info: { up: 'xyz'[[4, 5, 6].map(i => Math.abs(turn[i])).reduce((a, v, i, l) => v > l[a] ? i : a, 0)], triangles: tris, drawn: made.X.length / 3, uv: anyUv > tris / 2, height: h, radius: r, middle: [0, h / 2 - 1, 0], size: S.map(v => v * s), spots: spots(C, tris) } };
   }
   const side = (C, i) => { const o = i * 9, ax = C[o + 3] - C[o], ay = C[o + 4] - C[o + 1], az = C[o + 5] - C[o + 2], bx = C[o + 6] - C[o], by = C[o + 7] - C[o + 1], bz = C[o + 8] - C[o + 2]; return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]; }, area = (U, i) => { const o = i * 6; return ((U[o + 2] - U[o]) * (U[o + 5] - U[o + 1]) - (U[o + 4] - U[o]) * (U[o + 3] - U[o + 1])) / 2; };
   function cut(P, index, at, c) {                              // a polygon into triangles, dents included

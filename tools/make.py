@@ -44,7 +44,7 @@ pbr = put((M / 'pbr.js').read_text('utf8'),
     grow: (id, size, tell) => call('grow'"""))
 a = pbr.index('  const SURF = ['); b = pbr.index('\n', pbr.index('  ].map(([id, name, poly', a)); pbr = pbr[:a] + "  const SURF = [{ id: 'slate', name: 'Clay', d: '', x: 0, y: 0, set: { amt: 0, big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0 } }];" + pbr[b:]      # no sample photo, no samples
 pbr = put(pbr, ('  // The 12 surfaces of the sample photo (1600 x 900): name, outlines, where its pin sits, starting settings.\n', ''))
-out('pbr.js', pbr); out('model.js', (M / 'model.js').read_text('utf8')); out('ball.js', (M / 'ball.js').read_text('utf8'))
+out('pbr.js', pbr); out('model.js', (M / 'model.js').read_text('utf8')); out('light.js', (M / 'light.js').read_text('utf8')); out('ball.js', (M / 'ball.js').read_text('utf8'))
 
 # ---- The page
 page = (M / 'src/MenuStart.dc.html').read_text('utf8'); js = page[page.index('class Component extends DCLogic'):page.rindex('</script>')]; body = page[page.index('</helmet>') + 9:page.index('</x-dc>')]; css = re.search(r'<style>(.*?)</style>', page, re.S)[1]
@@ -56,7 +56,7 @@ js = put(js,
 js = js.replace("libPath: 'Documents\\\\Relief'", 'libPath: this.ROOT').replace("'Documents\\\\Relief\\\\'", "this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief\\\\'", "'Folder: ' + this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief'", "'Folder: ' + this.ROOT").replace("'@SCENE@'", 'null'); left = re.findall(r'.{0,40}(?:Documents|@[A-Z]+@).{0,40}', js)
 if left: sys.exit(f'still from the mockup: {left}')
 # disk.js adds to the class of the mockup: one object, two files. A name both use is either meant, and listed here, or a clash that breaks something far from it.
-disk = (A / 'disk.js').read_text('utf8'); made = lambda s: set(re.findall(r'^  (?:async |get |set )*(\w+)\(', s, re.M)) | set(re.findall(r'this\.(\w+)\s*=(?!=)', s)); clash = made(disk) & (made(js) | set(re.findall(r'this\.(\w+)', js))) - {'bring', 'componentDidMount', 'componentDidUpdate', 'holds', 'leave', 'more', 'outDo', 'real', 'sum', 'release', 'ROOT', 'still', 'born', 'sky', 'keepPrefs', 'libMove', 'linkSet', 'linkCopy'}
+disk = (A / 'disk.js').read_text('utf8'); made = lambda s: set(re.findall(r'^  (?:async |get |set )*(\w+)\(', s, re.M)) | set(re.findall(r'this\.(\w+)\s*=(?!=)', s)); clash = made(disk) & (made(js) | set(re.findall(r'this\.(\w+)', js))) - {'bring', 'componentDidMount', 'componentDidUpdate', 'holds', 'leave', 'more', 'outDo', 'real', 'sum', 'release', 'ROOT', 'still', 'born', 'sky', 'keepPrefs', 'libMove', 'linkSet', 'linkCopy', 'ownModel', 'ownHdri'}
 if clash: sys.exit(f'names that the mockup already uses: {sorted(clash)}')
 body = put(body, ('>Try the sample photo</button>', ' hidden>Try the sample photo</button>'))
 out('app.js', '// Made by tools/make.py from the mockup. Do not edit here.\n' + js.rstrip() + '\n' + disk)
@@ -78,6 +78,7 @@ html{{background:#141414;color-scheme:dark}}[hidden]{{display:none !important}}
 <script src="/cut.js"></script>
 <script src="/ball.js"></script>
 <script src="/model.js"></script>
+<script src="/light.js"></script>
 <script src="/app.js"></script>
 <script src="/ai.js"></script>
 </body>

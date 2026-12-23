@@ -23,6 +23,7 @@ page! {
     "/pbr.js" => "pbr.js", "text/javascript; charset=utf-8";
     "/ball.js" => "ball.js", "text/javascript; charset=utf-8";
     "/model.js" => "model.js", "text/javascript; charset=utf-8";
+    "/light.js" => "light.js", "text/javascript; charset=utf-8";
     "/ai.js" => "ai.js", "text/javascript; charset=utf-8";
 }
 
@@ -103,6 +104,7 @@ fn answer(mut q: Request<Vec<u8>>, to: RequestAsyncResponder, s: &files::Store, 
         "room" => { let _ = ask.send_event(Ask::Room(to)); return; }
         "prefs" => serde_json::from_slice(&body).map_err(|e| e.to_string()).and_then(|v| s.set("prefs", v)).and_then(|_| text(String::new())),
         "library" => s.library(&get("to")).and_then(text),
+        k @ ("model" | "light") => files::own(k, &get("do"), &get("path")).and_then(raw),
         "link" => link.set(&get("do")).and_then(json),
         "told" => link.told(&get("id"), &body).and_then(text),
         "hand" => match link.hand() { Ok((name, b)) => return to.respond(Response::builder().header(CONTENT_TYPE, "application/octet-stream").header("X-Name", files::coded(&name)).body(Cow::from(b)).expect("an answer")), Err(e) => Err(e) },

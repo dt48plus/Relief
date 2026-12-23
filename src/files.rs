@@ -31,7 +31,7 @@ impl Store {
     }
     /// Another folder for the library, from the next start on. Nothing is moved. Empty: the user closed the dialog.
     pub fn library(&self, to: &str) -> Result<String, String> {
-        let Some(p) = (if to.is_empty() { choose() } else { Some(to.into()) }) else { return Ok(String::new()) }; if !p.is_dir() { return Err("This is not a folder".into()); } let t = p.join("relief.part"); fs::write(&t, b"").and_then(|_| fs::remove_file(&t)).map_err(|_| "Relief cannot write in this folder")?;
+        let Some(p) = (if to.is_empty() { choose("library") } else { Some(to.into()) }) else { return Ok(String::new()) }; if !p.is_dir() { return Err("This is not a folder".into()); } let t = p.join("relief.part"); fs::write(&t, b"").and_then(|_| fs::remove_file(&t)).map_err(|_| "Relief cannot write in this folder")?;
         let p = p.to_string_lossy().into_owned(); self.set("library", json!(p))?; Ok(p)
     }
 
@@ -90,10 +90,20 @@ impl Store {
     pub fn keep_place(&self, x: i32, y: i32, w: u32, h: u32, max: bool) { let _ = put(&self.own.join("window.txt"), format!("{x} {y} {w} {h} {}", max as u8).as_bytes()); }
 }
 
-fn choose() -> Option<PathBuf> {
-    use windows::{core::w, Win32::{Foundation::HWND, System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_APARTMENTTHREADED}, UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH}}};
+pub const MODELS: [&str; 6] = ["obj", "fbx", "usd", "usda", "usdc", "usdz"];
+pub const LIGHTS: [&str; 5] = ["hdr", "exr", "png", "jpg", "jpeg"];
+/// The model or the light Relief opens with. "pick": the user chooses a file, and its path comes back. Empty: the dialog was closed.
+pub fn own(kind: &str, what: &str, path: &str) -> Result<Vec<u8>, String> {
+    let (known, no): (&[&str], _) = if kind == "light" { (&LIGHTS, "This is no HDR, EXR, PNG or JPG file") } else { (&MODELS, "This is no OBJ, FBX or USD file") }; if what == "pick" { return Ok(choose(kind).map_or(Vec::new(), |p| p.to_string_lossy().into_owned().into_bytes())); }
+    let p = Path::new(path); if !p.extension().is_some_and(|e| known.contains(&e.to_string_lossy().to_ascii_lowercase().as_str())) { return Err(no.into()); } if !p.is_file() { return Err("Not found".into()); } fs::read(p).map_err(why)
+}
+/// The dialog of Windows, for the folder of the library, a model or a light.
+fn choose(kind: &str) -> Option<PathBuf> {
+    use windows::{core::w, Win32::{Foundation::HWND, System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_APARTMENTTHREADED}, UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH, Common::COMDLG_FILTERSPEC}}};
+    let (title, types) = match kind { "model" => (w!("The model Relief opens with"), Some((w!("3D models"), w!("*.obj;*.fbx;*.usd;*.usda;*.usdc;*.usdz")))), "light" => (w!("The light Relief opens with"), Some((w!("Panoramas"), w!("*.hdr;*.exr;*.png;*.jpg;*.jpeg")))), _ => (w!("Folder of the library"), None) };
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?; d.SetOptions(d.GetOptions().ok()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?; d.SetTitle(w!("Folder of the library")).ok()?;
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?; d.SetOptions(d.GetOptions().ok()? | FOS_FORCEFILESYSTEM | if types.is_some() { Default::default() } else { FOS_PICKFOLDERS }).ok()?; d.SetTitle(title).ok()?;
+        if let Some((name, spec)) = types { d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: name, pszSpec: spec }]).ok()?; }
         d.Show(Some(HWND(OWNER.load(std::sync::atomic::Ordering::Relaxed) as _))).ok()?; let p = d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?; let s = p.to_string().ok(); CoTaskMemFree(Some(p.0 as _)); s.map(PathBuf::from)
     }
 }
@@ -142,6 +152,11 @@ mod tests {
     #[test] fn settings_and_another_library() {
         let s = store("s"); assert!(s.setting("prefs").is_null()); s.set("prefs", json!({ "size": 2048 })).unwrap(); s.set("mcp", json!({ "on": true })).unwrap(); assert_eq!(s.setting("prefs")["size"], 2048); assert!(s.library("Z:\\nothing").is_err()); let p = s.own.join("drafts"); assert_eq!(s.library(&p.to_string_lossy()).unwrap(), p.to_string_lossy()); assert_eq!(s.setting("library"), json!(p.to_string_lossy()));
         fs::write(s.own.join("settings.json"), "half").unwrap(); assert!(s.setting("mcp").is_null()); s.set("mcp", json!(1)).unwrap(); assert_eq!(s.setting("mcp"), 1); assert_eq!(coded("Clé 1.png"), "Cl%C3%A9%201.png"); let _ = fs::remove_dir_all(s.own.parent().unwrap());
+    }
+    #[test] fn the_model_and_the_light_to_open_with() {
+        let s = store("m"); let p = s.own.join("Chair é.FBX"); fs::write(&p, b"mesh").unwrap(); let own = |k: &str, p: &str| super::own(k, "", p); assert_eq!(own("model", &p.to_string_lossy()).unwrap(), b"mesh"); assert_eq!(own("model", "Z:\\gone\\chair.obj").unwrap_err(), "Not found");
+        let l = s.own.join("sky.HDR"); fs::write(&l, b"light").unwrap(); assert_eq!(own("light", &l.to_string_lossy()).unwrap(), b"light"); assert!(own("model", &l.to_string_lossy()).is_err() && own("light", &p.to_string_lossy()).is_err());
+        for n in ["settings.json", "", "C:\\"] { assert!(own("model", n).is_err() && own("light", n).is_err(), "{n:?}"); } let _ = fs::remove_dir_all(s.own.parent().unwrap());
     }
     #[test] fn a_draft_is_saved_replaced_and_renamed() {
         let s = store("d"); s.save("~1", "photo-1.png", b"one").unwrap(); s.save("~1", "material.json", br#"{"photo":"photo-1.png","date":5}"#).unwrap(); assert_eq!(s.list()[0]["file"], "~1");

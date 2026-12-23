@@ -9,7 +9,7 @@ use std::{collections::HashMap, io::{BufRead, BufReader, Read, Write}, net::{Tcp
 const NEW: &str = "2026-07-28";
 const ALL: [&str; 5] = [NEW, "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const PORT: u16 = 47815;
-const HOW: &str = "Relief turns a photo into a material (PBR maps that repeat without a seam) on the user's computer. The usual way: open_photo, select_area, make_material, look, then adjust_material or regenerate, then save_material and export_maps. The user sees every step in the window.";
+const HOW: &str = "Relief turns a photo into a material (PBR maps that repeat without a seam) on the user's computer. The usual way: open_photo, adjust_photo when its light is poor, select_area, make_material, look, then adjust_material, regenerate or paint_height, then save_material and export_maps. The user sees every step in the window.";
 
 type Out = Result<Vec<Value>, String>;
 type Act<'a> = &'a (dyn Fn(&str, &Value) -> Out + Sync);
@@ -103,7 +103,7 @@ impl Link {
 
     /// One tool after the other: they share one window.
     fn act(&self, name: &str, args: &Value) -> Out {
-        let _turn = self.turn.lock().unwrap(); if let Some(p) = args["path"].as_str() { *self.hand.lock().unwrap() = Some(file(p, name == "import_model")?); }
+        let _turn = self.turn.lock().unwrap(); if let Some(p) = args["path"].as_str() { *self.hand.lock().unwrap() = Some(file(p, name)?); }
         let id = self.count.fetch_add(1, SeqCst); let (tx, rx) = mpsc::channel(); self.jobs.lock().unwrap().insert(id, tx);
         let _ = self.ask.lock().unwrap().send_event(Ask::Run(format!("window.tool ? tool({id}, {}, {args}) : fetch('/api/told?id={id}', {{ method: 'POST', body: '{{\"error\":\"Relief is still opening. Try again in a moment\"}}' }})", json!(name))));
         let r = rx.recv_timeout(Duration::from_secs(180)); self.jobs.lock().unwrap().remove(&id); let r = r.map_err(|_| "Relief did not answer in time. Look at its window")?; if let Some(e) = r["error"].as_str() { return Err(e.into()); }
@@ -115,8 +115,8 @@ impl Link {
 }
 
 /// Only photos and models, and only from this computer: a name on the network would send the user's Windows account to it.
-fn file(p: &str, model: bool) -> Result<PathBuf, String> {
-    let far = p.replace('/', "\\"); let p = Path::new(p); let end = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default(); let known: &[&str] = if model { &["obj", "fbx", "usd", "usda", "usdc", "usdz"] } else { &["jpg", "jpeg", "jfif", "png", "webp", "bmp", "gif", "avif"] };
+fn file(p: &str, tool: &str) -> Result<PathBuf, String> {
+    let far = p.replace('/', "\\"); let p = Path::new(p); let end = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default(); let known: &[&str] = match tool { "import_model" => &crate::files::MODELS, "import_light" => &crate::files::LIGHTS, _ => &["jpg", "jpeg", "jfif", "png", "webp", "bmp", "gif", "avif"] };
     if far.starts_with("\\\\") || !p.is_absolute() { return Err("Give the whole path of a file on this computer, like C:\\Photos\\wall.jpg".into()); } if !known.contains(&end.as_str()) { return Err(format!("Relief opens {} here", known.join(", "))); } if !p.is_file() { return Err("There is no file at this path".into()); } Ok(p.into())
 }
 
@@ -182,7 +182,7 @@ mod tests {
         assert!(bad("adjust_material", json!({ "relief": 101 }))); assert!(bad("adjust_material", json!({}))); assert!(bad("adjust_material", json!({ "depth": 1 }))); assert!(!bad("adjust_material", json!({ "relief": 40.5, "upscaler": "clean" }))); assert!(bad("pick_variant", json!({ "number": 1.5 })));
         assert!(!bad("select_area", json!({ "corners": [[0, 0], [1, 0], [1, 1], [0, 1]] }))); assert!(bad("select_area", json!({ "corners": [[0, 0], [1, 0], [1, 1]] }))); assert!(bad("select_area", json!({ "x": -0.1, "y": 0 })));
     }
-    #[test] fn only_files_of_this_computer() { for p in ["\\\\server\\a.jpg", "//server/a.jpg", "a.jpg", "C:\\Windows\\win.ini", "C:\\none.jpg"] { assert!(file(p, false).is_err(), "{p}"); } }
+    #[test] fn only_files_of_this_computer() { for p in ["\\\\server\\a.jpg", "//server/a.jpg", "a.jpg", "C:\\Windows\\win.ini", "C:\\none.jpg"] { assert!(file(p, "open_photo").is_err() && file(p, "import_light").is_err(), "{p}"); } }
     #[test] fn keys_are_random_to_the_last_letter() { let all: Vec<String> = (0..64).map(|_| secret().unwrap()).collect(); for at in 0..48 { let mut seen: Vec<u8> = all.iter().map(|k| k.as_bytes()[at]).collect(); seen.sort(); seen.dedup(); assert!(seen.len() > 8, "place {at}: {} letters", seen.len()); } }
     #[test] fn keys() { let (a, b) = (secret().unwrap(), secret().unwrap()); assert!(a.len() == 48 && a != b); assert!(same(a.as_bytes(), a.as_bytes()) && !same(a.as_bytes(), b.as_bytes()) && !same(b"", a.as_bytes())); }
 }

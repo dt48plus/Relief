@@ -14,7 +14,7 @@ class Relief extends Component {
   file(l) { return l.saved ? l.name : '~' + (l.key = l.key || Date.now().toString(36) + '-' + l.id); }      // a changed copy comes without a key
 
   async start() {
-    const s = await (await api('start')).json(); this.ROOT = s.root; const p = { ...this.state.prefs, env: 'studio', ...s.prefs }; this.setState({ prefs: p, size: p.size, better: p.better, form: p.form, env: p.env, link: s.link, ...this.home3(p.form) }); const lib = s.list.map((v, i) => {
+    const s = await (await api('start')).json(); this.ROOT = s.root; const p = { ...this.state.prefs, env: 'studio', ...s.prefs }; this.setState({ prefs: p, size: p.size, better: p.better, form: p.form === 'mine' ? 'ball' : p.form, env: p.env === 'mine' ? 'studio' : p.env, link: s.link, ...this.home3(p.form) }); this.ownStart(p); const lib = s.list.map((v, i) => {
       const own = v.file[0] !== '~', mat = 'on ' + v.photo, src = this.src[mat] = this.src[mat] || { mat, name: v.name, kind: v.kind, set: v.set || {}, real: v.real, quad: v.quad, photo: v.photo, size: v.size, at: new Set() }; src.at.add(v.file); (this.real = this.real || {})[mat] = v.real;
       const l = { id: i + 1, mat, name: own ? v.file : v.name, more: { ...v.more, mat }, saved: own, date: v.date, ...(own ? {} : { key: v.file.slice(1) }), painted: v.paint }; this.disk.set(v.file, l); return l;
     });
@@ -92,11 +92,34 @@ class Relief extends Component {
 
   // ---- Settings
   keepPrefs(p) { this.after(() => api('prefs', {}, JSON.stringify(p))); }
+  async ownModel(pick) {                                              // the model Relief opens with. pick: its path, or true to ask for the file
+    try {
+      const { file, up } = this.state.prefs, path = pick === true || !(pick || file) ? await (await api('model', { do: 'pick' })).text() : pick || file; if (!path) return; if ((this.guest || {}).path !== path) await this.bringOwn(path, path === file ? up : undefined);
+      const prefs = { ...this.state.prefs, form: 'mine', file: path, up: this.state.guest.axis }; this.setState({ prefs, lost: '', form: 'mine', ...this.home3('mine') }); this.keepPrefs(prefs);
+    } catch (e) { this.say(e.message); }
+  }
+  async bringOwn(path, up) { const l = [new File([await (await api('model', { path })).blob()], path.split(/[\\/]/).pop())]; l.path = path; const no = await this.model(l, up, true); if (no) throw new Error(no); }
+  async ownHdri(pick) {                                                // the light Relief opens with, the same way
+    try {
+      const { sky } = this.state.prefs, path = pick === true || !(pick || sky) ? await (await api('light', { do: 'pick' })).text() : pick || sky; if (!path) return; if (!this.state.hdri || (this.hdriFile || {}).path !== path) await this.bringHdri(path);
+      const prefs = { ...this.state.prefs, env: 'mine', sky: path }; this.setState({ prefs, lostHdri: '', env: 'mine', all: false }); this.keepPrefs(prefs);
+    } catch (e) { this.say(e.message); }
+  }
+  async bringHdri(path) { const f = new File([await (await api('light', { path })).blob()], path.split(/[\\/]/).pop()); f.path = path; const no = await this.hdriIn(f, true); if (no) throw new Error(no); }
+  async ownStart({ form, file, up, env, sky }) {                  // the ball and the studio are there until the user's own come, and stay when they do not. The next start tries again
+    if (form !== 'mine' && env !== 'mine') return; while (!this.ready) await new Promise(r => setTimeout(r, 50)); const no = [], here = [], miss = (f, e, k, instead) => { this.setState({ [k]: e.message }); here.push(instead); no.push(f.split(/[\\/]/).pop() + ': ' + e.message.toLowerCase()); };
+    if (form === 'mine') try { await this.bringOwn(file, up); } catch (e) { miss(file, e, 'lost', 'the shader ball'); } if (env === 'mine') try { await this.bringHdri(sky); } catch (e) { miss(sky, e, 'lostHdri', 'the studio light'); }
+    if (no.length) this.say(no.join(', ') + '. ' + here.join(' and ').replace(/^t/, 'T') + (no.length > 1 ? ' are' : ' is') + ' here instead');
+  }
   async libMove() { try { const p = await (await api('library')).text(); if (!p || p === this.ROOT) return; this.setState({ gear: false }); this.say('Opening again with ' + p); this.quit(true); } catch (e) { this.say(e.message); } }
-  async linkSet(what) { try { const link = await (await api('link', { do: what })).json(); this.setState(s => ({ link: { ...link, last: what === 'new' ? '' : s.link.last } })); if (what === 'new') this.say('New key. Copy it again for every app that you use'); } catch (e) { this.say('The connection did not start: ' + e.message); } }
+  async linkSet(what) { try { const link = await (await api('link', { do: what })).json(); this.setState(s => ({ link: { ...link, last: what === 'new' ? '' : s.link.last } })); if (what === 'new') this.say('The key is new. Copy it again for your other apps. Claude needs nothing'); } catch (e) { this.say('The connection did not start: ' + e.message); } }
   linkCopy(to) {                                                 // what the app asks for, ready to paste
-    const l = this.state.link, text = to === 'code' ? 'claude mcp add --scope user relief -- "' + l.exe + '" --mcp' : to === 'app' ? JSON.stringify({ mcpServers: { relief: { command: l.exe, args: ['--mcp'] } } }, null, 2) : 'Address: ' + l.url + '\nHeader: Authorization: Bearer ' + l.key;
-    navigator.clipboard.writeText(text).then(() => this.say(to === 'code' ? 'Copied. Paste it in a terminal' : to === 'app' ? 'Copied. Paste it in claude_desktop_config.json' : 'Address and key copied. Keep the key to yourself'), () => this.say('This window does not allow copying'));
+    const l = this.state.link, run = ' -- "' + l.exe + '" --mcp', [text, then] = {
+      code: ['claude mcp add --scope user relief' + run, 'Copied. Paste it in a terminal'], codex: ['codex mcp add relief' + run, 'Copied. Paste it in a terminal'],
+      app: [JSON.stringify({ mcpServers: { relief: { command: l.exe, args: ['--mcp'] } } }, null, 2), 'Copied. Paste it in claude_desktop_config.json'],
+      deep: ["- insert:\n    - id: relief\n      name: '@deepseek-ai/dsh-mcp-client'\n      config:\n        serverName: relief\n        transport: stdio\n        command: '" + l.exe.replace(/'/g, "''") + "'\n        args: ['--mcp']\n        toolCallTimeoutMs: 180000\n", 'Copied. Add it to cordis.patch.yml of DeepSeek Harness'],
+      other: ['Address: ' + l.url + '\nHeader: Authorization: Bearer ' + l.key, 'Address and key copied. Keep the key to yourself']
+    }[to]; navigator.clipboard.writeText(text).then(() => this.say(then), () => this.say('This window does not allow copying'));
   }
 
   // ---- Export
