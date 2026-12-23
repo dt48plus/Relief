@@ -2,7 +2,7 @@
 
 A photo becomes a material. Open a photo, click a surface, and get maps that repeat without a seam: color, height, normal, roughness, metal and ambient occlusion, up to 8K.
 
-[![The Material screen](docs/material.jpg)](docs/material.jpg)
+[![A rock made from a photo, in the Material screen](docs/material.jpg)](docs/material_4k.jpg)
 
 Windows 10 and 11. Free, source included. By [dt48plus](https://ilhanturan.fr) (Ilhan Turan).
 
@@ -27,22 +27,22 @@ The program is not signed, so Windows may say "Windows protected your PC" the fi
 
 ## From the photo to the maps
 
-[![From the photo to color, height, normal and roughness](docs/photo_to_maps.jpg)](docs/photo_to_maps.jpg)
+[![From the photo to color, height, normal and roughness](docs/photo_to_maps.jpg)](docs/photo_to_maps_4k.jpg)
 
-Four surfaces from three real photos: the part that was chosen, then color, height, normal and roughness as Relief made them. The maps are not retouched. The last photo was taken at dusk: its color was corrected with the photo settings of the program.
+Four surfaces from three real photos: the part that was chosen, then color, height, normal and roughness as Relief made them. The maps are not retouched. The colors of the first and the last photo were adjusted with the photo settings of the program: the last one was taken at dusk.
 
 | | |
 |---|---|
-| [![Brick wall](docs/small/brick-wall.jpg)](docs/previews/brick-wall_shader-ball_studio.jpg) | [![Venetian paving](docs/small/venetian-paving.jpg)](docs/previews/venetian-paving_shader-ball_studio.jpg) |
-| [![Granite slabs](docs/small/granite-slabs.jpg)](docs/previews/granite-slabs_floor_noon.jpg) | [![Old stone wall](docs/small/old-stone-wall.jpg)](docs/previews/old-stone-wall_cube_noon.jpg) |
+| [![Cliff rock](docs/small/cliff-rock.jpg)](docs/previews/cliff-rock_shader-ball_studio.jpg) | [![Brick wall](docs/small/brick-wall.jpg)](docs/previews/brick-wall_shader-ball_studio.jpg) |
+| [![Venetian paving](docs/small/venetian-paving.jpg)](docs/previews/venetian-paving_shader-ball_studio.jpg) | [![Old stone wall](docs/small/old-stone-wall.jpg)](docs/previews/old-stone-wall_cube_noon.jpg) |
 
-Click a picture for its 4K version. More in [docs/previews](docs/previews).
+Click any picture of this page for its large version. More in [docs/previews](docs/previews).
 
 ## Use
 
-[![The Photo screen](docs/photo.jpg)](docs/photo.jpg)
+[![The Photo screen](docs/photo.jpg)](docs/photo_4k.jpg)
 
-1. Open a photo and click a surface. Relief finds the direction of the wall or the floor and lays it flat.
+1. Open a photo and click a surface. Relief finds the direction of the wall or the floor and lays it flat. On a rough surface, like this cliff, you can place the four corners yourself.
 2. Press "Make material". You see it on a 3D object, with its maps in a row below.
 3. Change what you want: the strength of the relief, the roughness, the color. Paint the height by hand, or press Regenerate for another reading of the photo.
 4. Choose 1K, 2K, 4K or 8K and export: PNG with a height in 16 bits, or light JPEG.
@@ -61,7 +61,7 @@ The complete source is here to read, build and change for your own use: [how Rel
 
 Inspired by how [Caldera](https://github.com/gokayfem/caldera) and [GLSL Studies](https://github.com/gokayfem/glsl-studies) by gokayfem build materials from layers. The code here is our own.
 
-The photos of the examples are Red Wall, Roofless Ruins and Rhodes Memorial by Greg Zaal and Rico Cilliers, from [Poly Haven](https://polyhaven.com), CC0. The object of the 3D view is the shader ball of [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) (Apache License 2.0).
+The photos of the examples are White Cliff Top, Red Wall, Roofless Ruins and Rhodes Memorial by Greg Zaal and Rico Cilliers, from [Poly Haven](https://polyhaven.com), CC0. The object of the 3D view is the shader ball of [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) (Apache License 2.0).
 
 ## Licence
 
