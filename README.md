@@ -10,9 +10,9 @@ Everything runs on your computer: no account, no cloud, one program of about 2 M
 
 ## Download and start
 
-**Not released yet.** The download will be on the [releases](../../releases) page.
+The download is on the [releases](../../releases) page.
 
-1. Download `Relief-v….zip` and unzip it where you like.
+1. Download `Relief-v1.0.0.zip`, or the newest version there, and unzip it where you like.
 2. Run `Relief.exe`. There is no installer.
 
 The program is not signed, so Windows may say "Windows protected your PC" the first time. Press "More info", then "Run anyway". Do this only with a file from this page.
