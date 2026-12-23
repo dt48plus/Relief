@@ -245,7 +245,7 @@ void main(){                                                  // what the networ
   }
   function* warm(m, full) {                                      // the pack on the graphics card; full: with every pixel of the photo
     const p = m.pack, i = hot.indexOf(m); m.spots = m.spots || spots(p.D, p.n >> 1); if (i >= 0) hot.splice(i, 1); hot.unshift(m); for (let j = hot.length; --j > 2;) if (!hot[j].busy) { const o = hot.splice(j, 1)[0]; free(Object.values(o.kit)); o.kit = null; }
-    const k = m.kit = m.kit || { B: tex(7, gl.RGBA16F, p.n, gl.RGBA, gl.FLOAT, p.rgb, true), D: tex(8, gl.RGBA16F, p.n >> 1, gl.RGBA, gl.FLOAT, p.D, true), L: tex(9, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, p.low, false) }; if (!full || k.X) return k; yield 0;
+    const k = m.kit = m.kit || { B: tex(7, gl.RGBA16F, p.n, gl.RGBA, gl.FLOAT, p.rgb, true), D: tex(8, gl.RGBA16F, p.n >> 1, gl.RGBA, gl.FLOAT, p.D, true), L: ground(p) }; if (!full || k.X) return k; yield 0;
     const S = yield* bring(p.big.photo, gl.SRGB8_ALPHA8); try { k.X = yield* flat(p.big, S, 1, whole(p)); } finally { free([S]); }
     return k;
   }
@@ -294,7 +294,11 @@ void main(){                                                  // what the networ
   function put(pack, size = 1024) {                              // a new material from its pack
     const ed = new Float32Array(E * E), m = { pack, up: pack.up || [0, 100], n: size, dn: 512, mean: pack.mean, data: pack.data, ed, sizes: {}, made: new Set(), seen: 0, kit: null, get C() { return any(this).C; }, get H() { return any(this).H; } }; dress(m); return m;
   }
-  const dress = m => { m.W = tex(6, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, m.data, true); m.V = fine32 && tex(12, gl.RGBA32F, 512, gl.RGBA, gl.FLOAT, m.data, false); m.E = tex(2, fine32 ? gl.R32F : gl.R16F, E, gl.RED, gl.FLOAT, m.ed, true); };
+  function again(m, change, back, tell) {                        // its maps made anew. The old ones stay until the new ones are there
+    return turn = turn.catch(() => {}).then(async () => { change(); let v; try { const g = bake(m, m.n); for (let r; ;) { r = g.next(); if (r.done) { v = r.value; break; } tell(r.value); await calm(); } } catch (e) { back(); throw e; } const old = Object.values(m.sizes).flatMap(s => Object.values(s)); m.sizes = { [m.n]: v }; m.made = new Set([m.n]); free(old); });
+  }
+  const ground = p => tex(9, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, p.low, false), cloth = m => { m.W = tex(6, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, m.data, true); m.V = fine32 && tex(12, gl.RGBA32F, 512, gl.RGBA, gl.FLOAT, m.data, false); };
+  const dress = m => { cloth(m); m.E = tex(2, fine32 ? gl.R32F : gl.R16F, E, gl.RED, gl.FLOAT, m.ed, true); };
   const any = m => m.sizes[m.n] || Object.values(m.sizes)[0] || (m.sizes[1024] = now(bake(m, 1024)));      // for a small picture: the size that is there
   function view(m) { if (!m.sizes[m.n]) { m.sizes[m.n] = now(bake(m, m.n)); m.made.add(m.n); } return m.sizes[m.n]; }
   const soon = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); });
@@ -375,10 +379,10 @@ vec3 film(vec3 c){ c *= uEx*.78; c = c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); return
 vec2 brdf(float r, float nv){ vec4 q = r*vec4(-1., -.0275, -.572, .022)+vec4(1., .0425, 1.04, -.04); float a = min(q.x*q.x, exp2(-9.28*nv))*q.x+q.y; return vec2(-1.04, 1.04)*a+q.zw; }
 `;
   const FS2 = HEAD + DIR + `in vec3 iP, vN, vT; in vec2 iU; in float vK, vA; out vec4 o; vec3 vP; vec2 vU; uniform int uFlat; uniform float uRep;
-uniform sampler2D tC, tH, tW, tE, tV; uniform vec3 uB, uCam; uniform int uChrome; uniform float uJ, uRough, uMean, uWet, uMetal, uAmt, uAo, uBw; uniform vec4 uHt, uNm, uMt, uCc[5]; uniform float uVar, uAoR; uniform int uShow, uNb, uBand[8]; uniform vec4 uPin;
+uniform sampler2D tC, tH, tW, tE, tV; uniform vec3 uB, uCam; uniform int uChrome; uniform float uJ, uRough, uMean, uWet, uMetal, uAmt, uAo, uBw; uniform vec4 uHt, uNm, uMt, uCc[5]; uniform float uVar, uAoR; uniform int uShow, uNb, uBand[8], uTwo; uniform vec4 uPin;
 ` + ENVF + `/*COMMON*/
 vec3 ring(vec3 c, float px){                                  // the spot under the pointer: full on its own tile, uPin.w on the repeats
-  if (uPin.z <= 0. || vK < .5 || uChrome == 1) return c; vec2 d = vU-uPin.xy; float k = length(d) < .5 ? 1. : uPin.w, a = abs(length(fract(d+.5)-.5)-uPin.z)/px;
+  if (uPin.z <= 0. || vK < .5 || uChrome == 1) return c; vec2 d = vU-uPin.xy; d -= 16.*round(d/16.); float k = length(d) < .5 ? 1. : uPin.w, a = abs(length(fract(d+.5)-.5)-uPin.z)/px;
   return mix(mix(c, vec3(0.), .6*k*(1.-smoothstep(2., 3.6, a))), vec3(1.), k*(1.-smoothstep(.8, 1.8, a)));
 }
 float surf(vec2 u, float l){ float h = H(u, l); return uWet > .001 ? max(h, uWet*.66) : h; }   // water lies flat in the joints
@@ -390,7 +394,7 @@ void sink(){                                                  // floor: walk the
 }
 void lit(){
   if (uShow == 7){ vec2 i = floor(vU); o = vK > .5 && uChrome == 0 ? vec4(vU-i, (mod(i.x, 16.)+16.*mod(i.y+8., 16.))/255., 1.) : vec4(0.); return; }   // where on the image is this pixel
-  vec3 G = normalize(vN), T = normalize(vT-G*dot(G, vT)), B = cross(G, T), V = normalize(uCam-vP), n = G, a = vec3(.18), L = uSun; float r = .55, m = 0., ao = 1., sh = 1.;
+  float back = uTwo == 1 && !gl_FrontFacing ? -1. : 1.; vec3 G = normalize(vN)*back, T = normalize(vT-G*dot(G, vT)), B = cross(G, T)*back*(dot(vT, vT) > 2.25 ? -1. : 1.), V = normalize(uCam-vP), n = G, a = vec3(.18), L = uSun; float r = .55, m = 0., ao = 1., sh = 1.;
   vec2 dx = dFdx(iU), dy = dFdy(iU); float la = length(dx), lb = length(dy), wide = max(la, lb), lod = log2(max(wide*TN, 1.)), edge = max(lod-min(.5*log2(wide/max(min(la, lb), 1e-9)), 1.), 0.);      // edge: for the slopes, at an angle
   if (uChrome == 1){ a = vec3(.93); r = .02; m = 1.; }
   else if (vK > .5){
@@ -417,7 +421,7 @@ void lit(){
   vec3 more = 1.+F0*(1./(k.x+k.y)-1.), E = (F0*k.x+k.y)*more, c = a*(1.-m)*(1.-E)*(irr(n)*ao+uSunC*nl)+uSunC*nl*sp*more+look(R, r)*E*so;
   o = vec4(ring(film(c), max(length(dx), length(dy))), 1.);
 }
-void main(){ vU = iU; vP = iP; if (uFlat == 1) sink(); lit(); if (uFlat == 1 && uShow != 7) o *= 1.-smoothstep(12., 27., length(iP.xz)); }`;
+void main(){ vU = iU; vP = iP; if (uTwo == 1 && iP.y < -1.001) discard; if (uFlat == 1) sink(); lit(); if (uFlat == 1 && uShow != 7) o *= 1.-smoothstep(12., 27., length(iP.xz)); }`;
   const BG = HEAD + DIR + `uniform vec4 uV; uniform vec3 uCam, uX, uY, uZ, uBox; uniform float uAsp, uF, uUp, uBlur, uFloor; out vec4 o;
 float block(vec3 p){ p.y -= uBox.y-1.; vec3 q = abs(p)-uBox+.07; return length(max(q, 0.))+min(max(q.x, max(q.y, q.z)), 0.)-.07; }
 ` + ENVF + `vec3 soft(vec3 d, float l){                                  // four reads that add up to a smooth curve: the light is seen very large here
@@ -449,7 +453,7 @@ void main(){
   const KILN = () => ({ make: [VS, MAKE.replace('/*CUB*/', FS.slice(FS.indexOf('vec4 cub('), FS.indexOf('float HS(')))], big: [VS, BIG], fit: [VS, FIT], knot: [VS, KNOT], net: [VS, NET], mix: [VS, MIX] });
   const CODE = () => { const cm = FS.slice(FS.indexOf('float comb'), FS.indexOf('vec3 env(')), vm = cm.slice(0, cm.indexOf('vec4 cub')); return { sky: [VS, SKY], pre: [VS, PRE], bg: [VS, BG], ob: [VS2.replace('/*COMMON*/', vm), FS2.replace('/*COMMON*/', cm)], sha: [VS2.replace('/*COMMON*/', vm).replace(/gl_Position = .*/, 'gl_Position = vec4(dot(P, uX)/2.5, dot(P, uY)/2.5, -dot(P, uZ)/4., 1.);'), HEAD + 'void main(){}'] }; };   // same relief code as the other views
   let S3 = null, photo = null, model = null, dark = null;
-  const lit = {}, forms = {};
+  const lit = {}, forms = {}; let guest = null;                  // guest: the model somebody brought
   function light(e, i) {                                       // paint the environment, then one blurred copy per roughness
     if (lit[e.id]) return lit[e.id];
     const mk = (w, h, lv) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, lv, gl.RGBA16F, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, lv > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
@@ -493,10 +497,28 @@ void main(){
         return [P[0], P[1] - 1 + S[1], P[2], ...m, ...x, (a + f * .7) / (2 * Math.PI), (b + f * .3) / (2 * Math.PI), 1 + ss(ha, ha - q * 1.3, Math.abs(a)) * ss(hb, hb - q * 1.3, Math.abs(b)), 1];
       }); });
     }
-    const own = id === 'ball', va = gl.createVertexArray(); gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, own ? model.V : new Float32Array(V), gl.STATIC_DRAW);
+    const own = id === 'ball' ? model : id === 'mine' ? guest : null, va = gl.createVertexArray(), bufs = [gl.createBuffer(), gl.createBuffer()]; gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER, bufs[0]); gl.bufferData(gl.ARRAY_BUFFER, own ? own.V : new Float32Array(V), gl.STATIC_DRAW);
     [[3, 0], [3, 12], [3, 24], [4, 36], ...(own ? [[1, 52]] : [])].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, own ? 56 : 52, o); });
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, own ? model.X : new Uint32Array(X), gl.STATIC_DRAW); gl.bindVertexArray(null);
-    return forms[id] = { va, n: own ? model.X.length : X.length };
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufs[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, own ? own.X : new Uint32Array(X), gl.STATIC_DRAW); gl.bindVertexArray(null);
+    return forms[id] = { va, bufs, n: own ? own.X.length : X.length };
+  }
+  const lose = id => { const f = forms[id]; if (f) { gl.deleteVertexArray(f.va); f.bufs.forEach(b => gl.deleteBuffer(b)); delete forms[id]; } };
+  function* soak(g) {                                          // how much of the sky every point of a model sees: the model drawn from 80 sides, and each point asks each picture. The answer goes into the points
+    const n = g.V.length / 14, W = 1024, Hn = Math.ceil(n / W), S = 1024, N = 80, HD = '#version 300 es\nprecision highp float; precision highp sampler2DShadow;\n', mid = g.info.middle, R = Math.hypot(g.info.radius, g.info.height / 2) * 1.02, f = form('mine');
+    const a = link(HD + 'layout(location=0) in vec3 p; uniform vec3 uX, uY, uZ, uM; uniform float uR; void main(){ vec3 q = (p-uM)/uR; gl_Position = vec4(dot(q, uX), dot(q, uY), -dot(q, uZ), 1.); }', HD + 'void main(){}');
+    const b = link(HD + `layout(location=0) in vec3 p; layout(location=1) in vec3 n; uniform vec3 uX, uY, uZ, uM; uniform float uR; uniform vec2 uS; uniform sampler2DShadow tZ; flat out vec2 v;
+void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(c*texture(tZ, vec3(vec2(dot(q, uX), dot(q, uY))*.5+.5, .5-dot(q, uZ)*.5-.003)), c) : vec2(0.); gl_PointSize = 1.; gl_Position = vec4((vec2(gl_VertexID%${W}, gl_VertexID/${W})+.5)/uS*2.-1., 0., 1.); }`, HD + 'flat in vec2 v; out vec4 o; void main(){ o = vec4(v, 0., 1.); }');
+    const z = { t: gl.createTexture(), f: gl.createFramebuffer() }, s = { t: gl.createTexture(), f: gl.createFramebuffer() }; gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, z.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, S, S); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, z.t, 0); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, s.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, W, Hn); gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.t, 0); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); rest();
+    try {
+      for (let i = 0; i < N; i++) {
+        const y = 1 - (i + .5) * 2 / N, r = Math.sqrt(1 - y * y), t = i * 2.3999632, d = [r * Math.cos(t), y, r * Math.sin(t)], l = Math.hypot(d[0], d[2]), x = [d[2] / l, 0, -d[0] / l], u = [d[1] * x[2], d[2] * x[0] - d[0] * x[2], -d[1] * x[0]];
+        gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, z.f); gl.viewport(0, 0, S, S); gl.enable(gl.DEPTH_TEST); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(f.va);
+        for (const c of [a, b]) { gl.useProgram(c.p); gl.uniform3f(c.u.uX, ...x); gl.uniform3f(c.u.uY, ...u); gl.uniform3f(c.u.uZ, ...d); gl.uniform3f(c.u.uM, ...mid); gl.uniform1f(c.u.uR, R); if (c === a) { gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, 0); continue; } gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.viewport(0, 0, W, Hn); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindTexture(gl.TEXTURE_2D, z.t); gl.uniform1i(c.u.tZ, 11); gl.uniform2f(c.u.uS, W, Hn); gl.drawArrays(gl.POINTS, 0, n); gl.disable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+        gl.bindVertexArray(null); if (i % 10 === 9) { rest(); yield i / N; }
+      }
+      const o = new Float32Array(W * Hn * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.readPixels(0, 0, W, Hn, gl.RGBA, gl.FLOAT, o); if (!gl.isContextLost()) for (let i = 0; i < n; i++) g.V[i * 14 + 13] = o[i * 4 + 1] > 0 ? Math.min(1, o[i * 4] / o[i * 4 + 1]) : 1;
+    } finally { gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); for (const q of [z, s]) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); } for (const c of [a, b]) gl.deleteProgram(c.p); rest(); } lose('mine');
   }
   const SPOT = { ball: [[0, .1, 0, .84]], cube: [], column: [[0, -.45, 0, .66], [0, .2, 0, .64], [0, .8, 0, .66]], floor: [], band: [], dot: [] };
   function stage({ W, H: Hh, fine, cells }, [X, Y, cw1, ch1], at) {      // cells: boxes in css pixels, each with its material and settings. at: do not draw, say which point of the image is under this css pixel
@@ -509,14 +531,14 @@ void main(){
     const to = at ? pick = pick || sheetOne() : sheet(w, h, twice < 2); gl.bindFramebuffer(gl.FRAMEBUFFER, to.f);
     gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
     cells.forEach((c, ci) => {
-      const q = { ...D, form: 'ball', yaw: .5, pitch: .2, dist: 7, up: 0, rot: 0, ex: 1, blur: .35, floor: 1, refs: 0, chrome: 0, tile: 4, show: 0, bands: [], pin: [0, 0, 0, 0], ...c, ...(at ? { show: 7, refs: 0 } : {}) }, [e, lt] = lights[ci], m = mat(q.mat);
+      const q = { ...D, form: 'ball', yaw: .5, pitch: .2, dist: 7, up: 0, rot: 0, ex: 1, blur: .35, floor: 1, refs: 0, chrome: 0, tile: 4, show: 0, bands: [], pin: [0, 0, 0, 0], pos: [0, 0, 0], ...c, ...(at ? { show: 7, refs: 0 } : {}) }, [e, lt] = lights[ci], m = mat(q.mat);
       const cw = q.w ? Math.round(q.w * dpr) : w, ch = q.h ? Math.round(q.h * dpr) : h, x = Math.round((q.x || 0) * dpr) - (at ? px[0] : 0), y = h - Math.round((q.y || 0) * dpr) - ch - (at ? px[1] : 0), asp = cw / ch, flat = q.form === 'floor', F = 1 / Math.tan(flat ? .4 : .21), dist = q.dist * (flat ? .5 : Math.max(1, .92 / asp));   // the floor needs a wider lens to run away from the eye
-      const z = [-Math.sin(q.yaw) * Math.cos(q.pitch), -Math.sin(q.pitch), -Math.cos(q.yaw) * Math.cos(q.pitch)], X = [Math.cos(q.yaw), 0, -Math.sin(q.yaw)], Y = [X[1] * z[2] - X[2] * z[1], X[2] * z[0] - X[0] * z[2], X[0] * z[1] - X[1] * z[0]], cam = z.map(t => -t * dist);
+      const z = [-Math.sin(q.yaw) * Math.cos(q.pitch), -Math.sin(q.pitch), -Math.cos(q.yaw) * Math.cos(q.pitch)], X = [Math.cos(q.yaw), 0, -Math.sin(q.yaw)], Y = [X[1] * z[2] - X[2] * z[1], X[2] * z[0] - X[0] * z[2], X[0] * z[1] - X[1] * z[0]], mine = q.form === 'mine' && guest, cam = z.map((t, i) => q.pos[i] + (mine ? mine.info.middle[i] : 0) - t * dist); if (q.form === 'mine' && !mine) q.form = 'ball';
       const cr = Math.cos(-q.rot), sr = Math.sin(-q.rot), l = Math.hypot(...e.dir), sd = [(cr * e.dir[0] + sr * e.dir[2]) / l, e.dir[1] / l, (cr * e.dir[2] - sr * e.dir[0]) / l];
-      const refs = !q.refs ? [] : [[-1.12, .5], [-1.5, .2]].map(([a, b]) => [a * X[0] * (flat ? .8 : 1) - b * z[0], flat ? .18 : -.82, a * X[2] * (flat ? .8 : 1) - b * z[2], .18]), oc = [...SPOT[q.form], ...refs];
+      const refs = !q.refs ? [] : [[-1.12, .5], [-1.5, .2]].map(v => mine ? v.map(t => t * Math.max(1, (mine.info.radius + .24) / 1.226)) : v).map(([a, b]) => [a * X[0] * (flat ? .8 : 1) - b * z[0], flat ? .18 : -.82, a * X[2] * (flat ? .8 : 1) - b * z[2], .18]), oc = [...(mine ? mine.info.spots : SPOT[q.form]), ...refs];
       const ll = Math.hypot(sd[0], sd[2]), lx = [sd[2] / ll, 0, -sd[0] / ll], ly = [sd[1] * lx[2], sd[2] * lx[0] - sd[0] * lx[2], -sd[1] * lx[0]], meshes = q.chrome ? [['dot', [0, 0, 0, 1], 1]] : [[q.form, [0, 0, 0, 1], 0], ...refs.map((r, i) => ['dot', r, i])];
       [m.C, m.H, m.E, lt.P, lt.I, photo, m.W].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, m.V || m.W);
-      const put = (S, id, t, ch1) => { const f = form(id); gl.uniform1i(S.u.uFlat, id === 'floor' ? 1 : 0); gl.uniform4f(S.u.uT, ...t); if (S.u.uChrome) gl.uniform1i(S.u.uChrome, ch1); gl.vertexAttrib1f(4, 1); gl.bindVertexArray(f.va); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); };
+      const put = (S, id, t, ch1) => { const f = form(id); gl.uniform1i(S.u.uFlat, id === 'floor' ? 1 : 0); gl.uniform4f(S.u.uT, ...t); if (S.u.uChrome) gl.uniform1i(S.u.uChrome, ch1); if (S.u.uTwo) gl.uniform1i(S.u.uTwo, id === 'mine' ? 1 : 0); gl.vertexAttrib1f(4, 1); gl.bindVertexArray(f.va); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); };
       if (!dark) { dark = { t: gl.createTexture(), f: gl.createFramebuffer() }; gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, dark.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1536, 1536); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, dark.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dark.t, 0); }
       gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, dark.t);
       if (!at) { gl.bindFramebuffer(gl.FRAMEBUFFER, dark.f); gl.viewport(0, 0, 1536, 1536); gl.scissor(0, 0, 1536, 1536); gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, null); const S = S3.sha; gl.useProgram(S.p); gl.uniform3f(S.u.uX, ...lx); gl.uniform3f(S.u.uY, ...ly); gl.uniform3f(S.u.uZ, ...sd); gl.uniform3f(S.u.uB, q.big, q.mid, q.fine); gl.uniform4f(S.u.uHt, ...q.ht); gl.uniform1f(S.u.uJ, q.joint); gl.uniform1f(S.u.uWet, q.wet); gl.uniform1f(S.u.uAmt, q.amt); gl.uniform1f(S.u.uRep, q.tile); meshes.forEach(([id, t]) => id === 'floor' || put(S, id, t)); gl.bindTexture(gl.TEXTURE_2D, dark.t); }      // the scene as the sun sees it
@@ -575,16 +597,21 @@ void main(){
     return (await new Response(new Blob([out]).stream().pipeThrough(new CompressionStream('deflate'))).blob()).size;
   }
   // ---- What the page can ask for.
-  const kept = [new Float32Array(E * E)], facts = () => Object.fromEntries(Object.entries(M).map(([k, m]) => [k, { mean: m.mean, up: m.up[0] ? m.up.join() : '0', n: m.n, made: [...m.made], here: Object.keys(m.sizes).map(Number) }])); let ask = null;
+  const kept = [new Float32Array(E * E)], facts = () => Object.fromEntries(Object.entries(M).map(([k, m]) => [k, { mean: m.mean, up: m.up[0] ? m.up.join() : '0', read: m.read || '', n: m.n, made: [...m.made], here: Object.keys(m.sizes).map(Number) }])); let ask = null;
   const api = {
     async load(ball) { model = await unpack(ball); await built(); ({ p: prog, u: U } = link(VS, FS)); heat('make', [gl.SRGB8_ALPHA8, gl.R16F]); heat('knot', [gl.R16F]); setTimeout(() => { heat('big', [gl.RGB10_A2]); heat('fit', [gl.RGB10_A2]); const t = blank(10, gl.RGBA8, 16, 16, true); free([now(raise(t, 16, 16, 1, 1, true)), t]); }, 1500); },
     scene, stroke,
+    async model(V, X, info) { if (!V) return turn = turn.catch(() => {}).then(() => { lose('mine'); guest = null; }); const g = { V, X, info }; await (turn = turn.catch(() => {}).then(async () => { const was = guest; lose('mine'); guest = g; try { const s = soak(g); while (!s.next().done) await calm(); if (gl.getError()) throw Error('This model does not fit on this graphics card'); } catch (e) { lose('mine'); guest = was; throw e; } })); return info; },
     put(id, pack) { M[id] = put(pack); view(M[id]); return facts(); },
     async add(id, pack, size, tell) { const m = put(pack, size); await grow(m, size, tell); M[id] = m; return facts(); },
     async grow(id, size, tell) { await grow(M[id], size, tell); return facts(); },
-    async up(id, on, tell) {                                     // the same material from the photo as it is, or enlarged first. The old maps stay until the new ones are there
-      const m = M[id]; await (turn = turn.catch(() => {}).then(async () => { const was = m.up; m.up = on; let v; try { const g = bake(m, m.n); for (let r; ;) { r = g.next(); if (r.done) { v = r.value; break; } tell(r.value); await calm(); } } catch (e) { m.up = was; throw e; } const old = Object.values(m.sizes).flatMap(s => Object.values(s)); m.sizes = { [m.n]: v }; m.made = new Set([m.n]); free(old); })); return facts();
+    async up(id, on, tell) { const m = M[id], was = m.up; await again(m, () => { m.up = on; }, () => { m.up = was; }, tell); return facts(); },      // the same material from the photo as it is, or enlarged first
+    tile(id) { const { rgb, n, kind } = M[id].pack; return { rgb, n, kind }; },
+    async think(id, read, to, tell) {                            // the same material with its height read another way. No to: the first one
+      const m = M[id], p = m.pack, part = ({ data, low, kh, kr, mean }) => ({ data, low, kh, kr, mean }), was = part(p), name = m.read, wear = o => { Object.assign(p, o); m.data = o.data; m.mean = o.mean; free([m.W, m.V]); cloth(m); if (m.kit) { free([m.kit.L]); m.kit.L = ground(p); } }; m.first = m.first || was;
+      await again(m, () => { wear(to ? part(to) : m.first); m.read = read; }, () => { wear(was); m.read = name; }, tell); return facts();
     },
+    async kin(id, of, to) { const m = put({ ...M[of].pack, big: null, up: null, ...(to === 'first' ? M[of].first : to) }, 512); await grow(m, 512); M[id] = m; return facts(); },      // a small copy with another height, to choose from
     show(id, size) { const m = M[id], was = m.n; m.n = size; m.seen = ++clock; try { view(m); } catch (e) { m.n = was; throw e; } return facts(); },      // another size of the same material: made once, then kept
     drop(ids) { for (const id of ids) { const m = M[id]; delete M[id]; if (m) turn = turn.catch(() => {}).then(() => { const i = hot.indexOf(m); if (i >= 0) hot.splice(i, 1); free([m.W, m.V, m.E, ...Object.values(m.kit || {}), ...Object.values(m.sizes).flatMap(s => Object.values(s))]); }); } },      // its memory goes once the size that is being made is done
     keep(id, h) { kept[h] = M[id].ed.slice(); M[id].h = h; }, restore(id, h) { const m = M[id]; if (m.h !== h) { m.ed.set(kept[h]); m.h = h; sync(m); } }, tidy(live) { live = new Set([0, ...live]); for (const h in kept) if (!live.has(+h)) delete kept[h]; },
@@ -628,7 +655,7 @@ void main(){
   // ---- The page's side.
   const SURF = [{ id: 'slate', name: 'Clay', d: '', x: 0, y: 0, set: { amt: 0, big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0 } }];
   // Slider positions (0 to 100) to shader values.
-  const NEW = { up: 0, upk: 100, con: 100, hue: 0, temp: 0, tint: 0, even: 0, wS: [0, 0], wM: [0, 0], wH: [0, 0], lo: 0, hi: 100, inv: 0, nstr: 100, nsoft: 0, ngl: 1, vary: 100, rinv: 0, mwhere: 0, mthr: 55, msoft: 12, aow: 50 };
+  const NEW = { read: '', up: 0, upk: 100, con: 100, hue: 0, temp: 0, tint: 0, even: 0, wS: [0, 0], wM: [0, 0], wH: [0, 0], lo: 0, hi: 100, inv: 0, nstr: 100, nsoft: 0, ngl: 1, vary: 100, rinv: 0, mwhere: 0, mthr: 55, msoft: 12, aow: 50 };
   const wheel = ([x, y]) => [0, 2.0944, 4.18879].map(a => x * Math.cos(a) + y * Math.sin(a));   // a point on a color wheel as push on red, green, blue
   const extra = o => { const s = { ...NEW, ...o }; return { ht: [s.inv ? 1 : 0, s.lo / 100, s.hi / 100, 0], nm: [s.nstr / 100, s.nsoft / 100 * 4.5, s.ngl ? 1 : -1, 0], mt: [s.mwhere, s.mthr / 100, .01 + s.msoft / 100 * .4], vary: .9 * s.vary / 100 * (s.rinv ? -1 : 1), aor: 2.4 + s.aow / 100 * 4.4,
     cc: [(s.sat ?? 100) / 100, (s.gain ?? 100) / 100, s.con / 100, s.hue * Math.PI / 180, s.temp / 100, s.tint / 100, s.even / 100, 0, ...wheel(s.wS).map(v => v * .16), 0, ...wheel(s.wM).map(v => 2 ** (v * .8)), 0, ...wheel(s.wH).map(v => 2 ** (v * .7)), 0] }; };
@@ -662,13 +689,14 @@ void main(){
     load(color, data) {                                          // ready with its first material
       const files = Promise.resolve(), ball = () => window.SHADERBALL ? call('load', [window.SHADERBALL]) : new Promise(r => setTimeout(r, 30)).then(ball); const first = files.then(() => ready(names[0])); return waits[names[0]] = Promise.all([first, ball()]).then(([p]) => { up = true; return hand(names[0], p); });
     },
+    model: m => m ? call('model', [m.V, m.X, m.info], null, [m.V.buffer, m.X.buffer]) : call('model', [null]),
     scene: src => file(src).then(f => createImageBitmap(f, { resizeWidth: 1024, resizeHeight: 512, resizeQuality: 'medium', imageOrientation: 'flipY' })).then(b => call('scene', [b], null, [b])),
-    has: n => !!known[n], upped: n => known[n].up, up: (id, on, tell) => call('up', [id, on], tell).then(learn(id)), size: n => known[n].n, sizes: n => known[n].made, here: (n, size) => known[n].here.includes(size),
+    has: n => !!known[n], upped: n => known[n].up, reading: n => known[n].read, tile: n => call('tile', [n]), think: (id, read, to, tell) => call('think', [id, read, to], tell).then(learn(id)), kin: (id, of, to) => call('kin', [id, of, to]).then(learn(id)), part: ids => { ids = ids.filter(n => known[n]); for (const n of ids) delete known[n], delete ink[n]; if (ids.length) send('drop', [ids]); }, up: (id, on, tell) => call('up', [id, on], tell).then(learn(id)), size: n => known[n].n, sizes: n => known[n].made, here: (n, size) => known[n].here.includes(size),
     sample: n => known[n] ? Promise.resolve() : waits[n] = waits[n] || ready(n).then(p => hand(n, p)),
     async samples(tell, order = names) { for (const n of order) if (!known[n]) { await this.sample(n); tell(); } },      // the others, one after the other
     add: (id, name, made, set, size, tell) => call('add', [id, made, size], tell, CUT.hand(made)).then(v => { SURF.push({ id, name, d: '', x: 0, y: 0, set: { big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0, ...set } }); learn(id)(v); }),      // a material cut from a photo joins the others
-    forget(live) { const gone = Object.keys(known).filter(n => !names.includes(n) && !live.includes(n)); for (const n of gone) { delete known[n]; delete ink[n]; const i = SURF.findIndex(s => s.id === n); if (i >= 0) SURF.splice(i, 1); } if (gone.length) send('drop', [gone]); },
-    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, n) => call('draw', [[{ kind: 'paint', W: n, H: n, fine: 1, cells }]]),      // for the disk
+    forget(live) { const gone = Object.keys(known).filter(n => n[0] !== '~' && !names.includes(n) && !live.includes(n)); for (const n of gone) { delete known[n]; delete ink[n]; const i = SURF.findIndex(s => s.id === n); if (i >= 0) SURF.splice(i, 1); } if (gone.length) send('drop', [gone]); },
+    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, cells }]]),      // for the disk
     grow: (id, size, tell) => call('grow', [id, size], tell).then(learn(id)), show: (id, size) => call('show', [id, size]).then(learn(id)), weigh: (id, q, size) => call('weigh', [id, q, size]),
     stage: (c, cells) => want(c, 'stage', cells), paint: (c, cells) => want(c, 'paint', cells), pick(c, cells, at) { const j = up && box(c, 'stage', cells); return j ? call('pick', [j, at]) : Promise.resolve(null); },
     read: (...args) => new Promise(ok => { asked = { args, ok }; if (!busy) { busy = true; queueMicrotask(flush); } }),      // answered after the pictures of the same turn; only the newest question counts

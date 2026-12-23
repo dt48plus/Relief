@@ -14,7 +14,7 @@ class Relief extends Component {
   file(l) { return l.saved ? l.name : '~' + (l.key = l.key || Date.now().toString(36) + '-' + l.id); }      // a changed copy comes without a key
 
   async start() {
-    const s = await (await api('start')).json(); this.ROOT = s.root; const lib = s.list.map((v, i) => {
+    const s = await (await api('start')).json(); this.ROOT = s.root; const p = { ...this.state.prefs, env: 'studio', ...s.prefs }; this.setState({ prefs: p, size: p.size, better: p.better, form: p.form, env: p.env, link: s.link, ...this.home3(p.form) }); const lib = s.list.map((v, i) => {
       const own = v.file[0] !== '~', mat = 'on ' + v.photo, src = this.src[mat] = this.src[mat] || { mat, name: v.name, kind: v.kind, set: v.set || {}, real: v.real, quad: v.quad, photo: v.photo, size: v.size, at: new Set() }; src.at.add(v.file); (this.real = this.real || {})[mat] = v.real;
       const l = { id: i + 1, mat, name: own ? v.file : v.name, more: { ...v.more, mat }, saved: own, date: v.date, ...(own ? {} : { key: v.file.slice(1) }), painted: v.paint }; this.disk.set(v.file, l); return l;
     });
@@ -75,7 +75,8 @@ class Relief extends Component {
   async write(name, l) {
     const s = this.src[l.mat], put = (file, body) => api('save', { name, file }, body); if (!s) return; if (!s.at.has(name)) { await api('copy', { from: [...s.at][0], to: name, file: s.photo }); s.at.add(name); }
     if (l.ed) await put('paint.bin', await PBR.strokes(l.ed));
-    if (PBR.has(l.mat)) try { const n = 320, { sheet, at: [[x, y]] } = await PBR.snap([{ ...PBR.cook({ ...PBR.start(l.mat), ...l.more }), mat: l.mat, zoom: .84, rep: 1.5, aa: 2, ed: l.ed || 0 }], n), c = new OffscreenCanvas(n, n); c.getContext('2d').drawImage(sheet, x, y, n, n, 0, 0, n, n); sheet.close(); await put('preview.png', await c.convertToBlob()); } catch { }      // no picture when the graphics card stops at that moment: the material itself is written all the same
+    if (l.mat === this.state.mat) await this.still1();
+    if (PBR.has(l.mat) && (PBR.reading(l.mat) === (l.more.read || '') || !this.disk.has(name))) try { const n = 320, { sheet, at: [[x, y]] } = await PBR.snap([{ ...PBR.cook({ ...PBR.start(l.mat), ...l.more }), mat: l.mat, zoom: .84, rep: 1.5, aa: 2, ed: l.ed || 0 }], n), c = new OffscreenCanvas(n, n); c.getContext('2d').drawImage(sheet, x, y, n, n, 0, 0, n, n); sheet.close(); await put('preview.png', await c.convertToBlob()); } catch { }      // no picture when the graphics card stops at that moment: the material itself is written all the same
     await this.words(name, l);      // last: from here on it is a material
   }
   words(name, l) { const s = this.src[l.mat], { mat, open, ...more } = l.more; return api('save', { name, file: 'material.json' }, JSON.stringify({ v: 1, name: l.name, date: l.date, kind: s.kind, photo: s.photo, quad: s.quad, set: s.set, real: s.real, size: s.size, more, paint: !!(l.ed || l.painted) }, null, 1)); }
@@ -84,9 +85,18 @@ class Relief extends Component {
     this.after(async () => { for (const f of s.at) if (this.disk.has(f)) await this.words(f, this.disk.get(f)); });
   }
   leave() { if (this.src[this.state.mat]) super.leave(); }      // the clay of an empty library is nothing to keep
-  async quit() { this.ending = true; clearTimeout(this.soon); this.leave(); await new Promise(r => setTimeout(r)); await this.after(() => this.sweep(true)); if (this.noted) await this.after(() => api('delete', { name: '~now' })); api('quit'); }
+  async quit(again) { this.ending = true; clearTimeout(this.soon); this.leave(); await new Promise(r => setTimeout(r)); await this.after(() => this.sweep(true)); if (this.noted) await this.after(() => api('delete', { name: '~now' })); api('quit', again ? { again: 1 } : {}); }
   release() {                                                    // materials come back from the disk in a moment: only the last few stay on the graphics card
     super.release(); this.near = [this.state.mat, ...(this.near || []).filter(m => m !== this.state.mat)].slice(0, 5); PBR.forget(this.near); for (const [m, s] of Object.entries(this.src)) if (!PBR.has(m) && s.on) { s.got = null; s.on = false; }
+  }
+
+  // ---- Settings
+  keepPrefs(p) { this.after(() => api('prefs', {}, JSON.stringify(p))); }
+  async libMove() { try { const p = await (await api('library')).text(); if (!p || p === this.ROOT) return; this.setState({ gear: false }); this.say('Opening again with ' + p); this.quit(true); } catch (e) { this.say(e.message); } }
+  async linkSet(what) { try { const link = await (await api('link', { do: what })).json(); this.setState(s => ({ link: { ...link, last: what === 'new' ? '' : s.link.last } })); if (what === 'new') this.say('New key. Copy it again for every app that you use'); } catch (e) { this.say('The connection did not start: ' + e.message); } }
+  linkCopy(to) {                                                 // what the app asks for, ready to paste
+    const l = this.state.link, text = to === 'code' ? 'claude mcp add --scope user relief -- "' + l.exe + '" --mcp' : to === 'app' ? JSON.stringify({ mcpServers: { relief: { command: l.exe, args: ['--mcp'] } } }, null, 2) : 'Address: ' + l.url + '\nHeader: Authorization: Bearer ' + l.key;
+    navigator.clipboard.writeText(text).then(() => this.say(to === 'code' ? 'Copied. Paste it in a terminal' : to === 'app' ? 'Copied. Paste it in claude_desktop_config.json' : 'Address and key copied. Keep the key to yourself'), () => this.say('This window does not allow copying'));
   }
 
   // ---- Export
@@ -109,7 +119,7 @@ class Relief extends Component {
   }
   componentDidMount() {
     super.componentDidMount(); this.start().catch(e => this.say(e.message)).then(() => requestAnimationFrame(() => api('show')));
-    window.addEventListener('keydown', e => { if (!e.ctrlKey || e.altKey || this.state.dlg || this.state.out) return; const k = e.key.toLowerCase(), three = ['mat', 'stage'].includes(this.state.tab), go = k === 'o' ? this.go.open : k === 's' && three ? this.go.save : k === 'e' && three ? this.go.exportAll : null; if (go) { e.preventDefault(); go(); } });
+    window.addEventListener('keydown', e => { if (!e.ctrlKey || e.altKey || this.state.dlg || this.state.out || this.state.gear) return; const k = e.key.toLowerCase(), three = ['mat', 'stage'].includes(this.state.tab), go = k === 'o' ? this.go.open : k === 's' && three ? this.go.save : k === 'e' && three ? this.go.exportAll : null; if (go) { e.preventDefault(); go(); } });
   }
 }
 const app = new Relief({}); window.leave = () => app.quit(); app.mount(document.getElementById('page').content, document.getElementById('app'));

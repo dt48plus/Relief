@@ -3,15 +3,16 @@
 
 mod files;
 mod images;
+mod mcp;
 
 use std::{borrow::Cow, path::PathBuf, sync::{Arc, Mutex}, time::{Duration, Instant}};
-use tao::{dpi::{LogicalSize, PhysicalPosition, PhysicalSize}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder}, platform::windows::IconExtWindows, window::{Icon, Theme, Window, WindowBuilder}};
+use tao::{dpi::{LogicalSize, PhysicalPosition, PhysicalSize}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder}, platform::windows::{IconExtWindows, WindowExtWindows}, window::{Icon, Theme, Window, WindowBuilder}};
 use wry::{http::{header::CONTENT_TYPE, Request, Response}, RequestAsyncResponder, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 type Reply = Result<(Cow<'static, [u8]>, &'static str), String>;
 
 /// What the page asks of the window itself. These answers have to come from the main thread.
-enum Ask { Show, Room(RequestAsyncResponder), Title(String), Quit, Fell(i32) }
+enum Ask { Show, Room(RequestAsyncResponder), Title(String), Run(String), Quit, Fell(i32) }
 
 macro_rules! page { ($($path:literal => $file:literal, $kind:literal;)*) => { fn page(path: &str) -> Option<(&'static [u8], &'static str, &'static str)> { match path { $($path => Some((include_bytes!(concat!("../app/", $file)), $kind, $file)),)* _ => None } } }; }
 page! {
@@ -21,6 +22,8 @@ page! {
     "/cut.js" => "cut.js", "text/javascript; charset=utf-8";
     "/pbr.js" => "pbr.js", "text/javascript; charset=utf-8";
     "/ball.js" => "ball.js", "text/javascript; charset=utf-8";
+    "/model.js" => "model.js", "text/javascript; charset=utf-8";
+    "/ai.js" => "ai.js", "text/javascript; charset=utf-8";
 }
 
 fn send(reply: Reply, to: RequestAsyncResponder) {
@@ -29,16 +32,17 @@ fn send(reply: Reply, to: RequestAsyncResponder) {
 }
 
 fn main() {
+    match std::env::args().nth(1).as_deref() { Some("--mcp") => { if let Ok(s) = files::Store::open() { mcp::pipe(s); } return; } Some("--start") => return mcp::start(""), _ => {} }      // see src/mcp.rs
     let photo = Arc::new(Mutex::new(std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_file())));
     let store = match files::Store::open() { Ok(s) => Arc::new(s), Err(e) => return stop(&format!("Relief cannot write to its folder.\n\n{e}")) };
     let events = EventLoopBuilder::<Ask>::with_user_event().build();
-    let (ask, desk) = (events.create_proxy(), Arc::new(images::Desk::default()));
+    let (ask, desk) = (events.create_proxy(), Arc::new(images::Desk::default())); let link = mcp::Link::new(store.clone(), ask.clone());
 
     let place = store.place(); let icon = Icon::from_resource(1, None).ok();
     let mut w = WindowBuilder::new().with_title("Relief").with_theme(Some(Theme::Dark)).with_background_color((20, 20, 20, 255)).with_visible(false).with_focused(false).with_window_icon(icon).with_min_inner_size(LogicalSize::new(1024., 640.));
     w = match place { Some((x, y, wide, high, _)) => w.with_position(PhysicalPosition::new(x, y)).with_inner_size(PhysicalSize::new(wide, high)), None => w.with_inner_size(LogicalSize::new(1600., 900.)) };
     let window = match w.build(&events) { Ok(w) => w, Err(e) => return stop(&e.to_string()) };
-    let test = std::env::var_os("RELIEF_HOME").is_some(); if test { window.set_outer_position(PhysicalPosition::new(-9000, 0)); window.set_inner_size(PhysicalSize::new(1600, 900)); } else { on_screen(&window, place.is_none()); } if place.is_some_and(|p| p.4) { window.set_maximized(true); }
+    let test = std::env::var_os("RELIEF_HOME").is_some(); if test { window.set_outer_position(PhysicalPosition::new(-9000, 0)); window.set_inner_size(PhysicalSize::new(1600, 900)); } else { on_screen(&window, place.is_none()); } if place.is_some_and(|p| p.4) { window.set_maximized(true); } files::OWNER.store(window.hwnd() as isize, std::sync::atomic::Ordering::Relaxed);
 
     let mut context = WebContext::new(Some(store.own.join("view")));
     let (s, a) = (store.clone(), ask.clone());
@@ -48,7 +52,7 @@ fn main() {
         .with_navigation_handler(|url| url.starts_with("http://relief.localhost/"))
         .with_new_window_req_handler(|url, _| { if url.starts_with("https://") { files::browse(&url); } wry::NewWindowResponse::Deny })
         .with_asynchronous_custom_protocol("relief".into(), move |_, request, to| {
-            let (s, a, d, p) = (s.clone(), a.clone(), desk.clone(), photo.clone()); std::thread::spawn(move || answer(request, to, &s, &a, &d, p));
+            let (s, a, d, l, p) = (s.clone(), a.clone(), desk.clone(), link.clone(), photo.clone()); std::thread::spawn(move || answer(request, to, &s, &a, &d, &l, p));
         })
         .with_url("relief://localhost/").build(&window);
     let view = match view { Ok(v) => v, Err(e) => return stop(&format!("Relief draws its window with Microsoft Edge WebView2, a part of Windows that did not start here. Install \"WebView2 Runtime\" from Microsoft, then open Relief again.\n\n{e}")) };
@@ -63,6 +67,7 @@ fn main() {
         match event {
             Event::UserEvent(Ask::Show) => { shown = true; window.set_visible(true); if !test { window.set_focus(); let _ = view.focus(); } }
             Event::UserEvent(Ask::Title(t)) => window.set_title(&t),
+            Event::UserEvent(Ask::Run(js)) => { let _ = view.evaluate_script(&js); }
             Event::UserEvent(Ask::Room(to)) => send(share(&view, &mut room).map(|n| (Cow::from(n.to_string().into_bytes()), "text/plain; charset=utf-8")), to),
             Event::UserEvent(Ask::Quit) => *flow = ControlFlow::Exit,
             Event::UserEvent(Ask::Fell(what)) if leaving.is_none() => {      // the page finds its work again in "~now"
@@ -81,7 +86,7 @@ fn main() {
 }
 
 /// One request of the page, on its own thread.
-fn answer(mut q: Request<Vec<u8>>, to: RequestAsyncResponder, s: &files::Store, ask: &tao::event_loop::EventLoopProxy<Ask>, desk: &images::Desk, photo: Arc<Mutex<Option<PathBuf>>>) {
+fn answer(mut q: Request<Vec<u8>>, to: RequestAsyncResponder, s: &files::Store, ask: &tao::event_loop::EventLoopProxy<Ask>, desk: &images::Desk, link: &Arc<mcp::Link>, photo: Arc<Mutex<Option<PathBuf>>>) {
     let body = std::mem::take(q.body_mut()); let path = q.uri().path().to_owned(); let get = |k: &str| files::field(q.uri().query().unwrap_or(""), k);
     if let Some((bytes, kind, _file)) = page(&path) {
         #[cfg(debug_assertions)] if let Ok(b) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/app/").to_owned() + _file) { return send(Ok((b.into(), kind)), to); }      // while working on it: the file as it is now
@@ -90,12 +95,17 @@ fn answer(mut q: Request<Vec<u8>>, to: RequestAsyncResponder, s: &files::Store, 
     let text = |t: String| Ok((Cow::from(t.into_bytes()), "text/plain; charset=utf-8")); let json = |v: serde_json::Value| Ok((Cow::from(v.to_string().into_bytes()), "application/json")); let raw = |b: Vec<u8>| Ok((Cow::from(b), "application/octet-stream")); 
     let shape = || images::Shape::read(&get("kind"), &get("w"), &get("h"), &get("n"), &get("bits"));
     let r: Reply = match path.strip_prefix("/api/").unwrap_or("") {
-        "start" => { desk.clear(); json(serde_json::json!({ "photo": photo.lock().unwrap().as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())), "now": s.now(), "root": s.root.to_string_lossy(), "version": env!("CARGO_PKG_VERSION"), "list": s.list() })) }
+        "start" => { desk.clear(); json(serde_json::json!({ "photo": photo.lock().unwrap().as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())), "now": s.now(), "prefs": s.setting("prefs"), "link": link.state(), "root": s.root.to_string_lossy(), "version": env!("CARGO_PKG_VERSION"), "list": s.list() })) }
         "photo" => photo.lock().unwrap().take().ok_or("no photo".to_string()).and_then(|p| std::fs::read(p).map_err(|e| e.to_string())).and_then(raw),
-        "show" => { let _ = ask.send_event(Ask::Show); text(String::new()) }
+        "show" => { let _ = ask.send_event(Ask::Show); link.wake(); text(String::new()) }
         "title" => { let _ = ask.send_event(Ask::Title(get("text"))); text(String::new()) }
-        "quit" => { let _ = ask.send_event(Ask::Quit); text(String::new()) }
+        "quit" => { if get("again") == "1" { mcp::start(""); } let _ = ask.send_event(Ask::Quit); text(String::new()) }
         "room" => { let _ = ask.send_event(Ask::Room(to)); return; }
+        "prefs" => serde_json::from_slice(&body).map_err(|e| e.to_string()).and_then(|v| s.set("prefs", v)).and_then(|_| text(String::new())),
+        "library" => s.library(&get("to")).and_then(text),
+        "link" => link.set(&get("do")).and_then(json),
+        "told" => link.told(&get("id"), &body).and_then(text),
+        "hand" => match link.hand() { Ok((name, b)) => return to.respond(Response::builder().header(CONTENT_TYPE, "application/octet-stream").header("X-Name", files::coded(&name)).body(Cow::from(b)).expect("an answer")), Err(e) => Err(e) },
         "load" => s.load(&get("name"), &get("file")).and_then(raw),
         "save" => s.save(&get("name"), &get("file"), &body).and_then(text),
         "copy" => s.copy(&get("from"), &get("to"), &get("file")).and_then(text),

@@ -17,9 +17,9 @@ serde_json = "1"
 png = "0.18"
 # the same versions wry brings: memory shared with the page
 webview2-com = "0.39"
-windows = { version = "0.62", default-features = false }
+windows = { version = "0.62", default-features = false, features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 tauri-winres = "0.3"

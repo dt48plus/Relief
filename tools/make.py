@@ -40,11 +40,11 @@ pbr = put((M / 'pbr.js').read_text('utf8'),
     ("const files = Promise.all([color, data].map(file)).then(f => CUT.run('deal', f)), ball", "const files = Promise.resolve(), ball"),
     ("ready = n => CUT.run('sample', [names.indexOf(n)])", "ready = () => CUT.run('plain', [])"),
     ("joints: id => id === 'slate'", "joints: () => false"),
-    ("    grow: (id, size, tell) => call('grow'", """    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, n) => call('draw', [[{ kind: 'paint', W: n, H: n, fine: 1, cells }]]),      // for the disk
+    ("    grow: (id, size, tell) => call('grow'", """    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, cells }]]),      // for the disk
     grow: (id, size, tell) => call('grow'"""))
 a = pbr.index('  const SURF = ['); b = pbr.index('\n', pbr.index('  ].map(([id, name, poly', a)); pbr = pbr[:a] + "  const SURF = [{ id: 'slate', name: 'Clay', d: '', x: 0, y: 0, set: { amt: 0, big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0 } }];" + pbr[b:]      # no sample photo, no samples
 pbr = put(pbr, ('  // The 12 surfaces of the sample photo (1600 x 900): name, outlines, where its pin sits, starting settings.\n', ''))
-out('pbr.js', pbr); out('ball.js', (M / 'ball.js').read_text('utf8'))
+out('pbr.js', pbr); out('model.js', (M / 'model.js').read_text('utf8')); out('ball.js', (M / 'ball.js').read_text('utf8'))
 
 # ---- The page
 page = (M / 'src/MenuStart.dc.html').read_text('utf8'); js = page[page.index('class Component extends DCLogic'):page.rindex('</script>')]; body = page[page.index('</helmet>') + 9:page.index('</x-dc>')]; css = re.search(r'<style>(.*?)</style>', page, re.S)[1]
@@ -53,10 +53,10 @@ js = put(js,
     ("CUT.run('take', [s.quad, s.kind], at => tell(at * .9)).then(async made => {", "const had = CUT.run('crop', [s.quad]), taken = CUT.run('take', [s.quad, s.kind], at => tell(at * .9)); taken.then(async made => {"),
     ("one = { id, mat, name, more: {},", "one = { id, key: this.born({ mat, name, kind: s.kind, set: { ...kind.set, amt: made.amt, up: s.better, upk: s.betterK }, real: made.real }, had), mat, name, more: {},"),
     ("    const ball = (k, l) => {", "    const ball = (k, l) => { if (l && !PBR.has(l.mat)) return this.still(k, l);"))
-js = js.replace("'Documents\\\\Relief\\\\'", "this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief\\\\'", "'Folder: ' + this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief'", "'Folder: ' + this.ROOT").replace("'@SCENE@'", 'null'); left = re.findall(r'.{0,40}(?:Documents|@[A-Z]+@).{0,40}', js)
+js = js.replace("libPath: 'Documents\\\\Relief'", 'libPath: this.ROOT').replace("'Documents\\\\Relief\\\\'", "this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief\\\\'", "'Folder: ' + this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief'", "'Folder: ' + this.ROOT").replace("'@SCENE@'", 'null'); left = re.findall(r'.{0,40}(?:Documents|@[A-Z]+@).{0,40}', js)
 if left: sys.exit(f'still from the mockup: {left}')
 # disk.js adds to the class of the mockup: one object, two files. A name both use is either meant, and listed here, or a clash that breaks something far from it.
-disk = (A / 'disk.js').read_text('utf8'); made = lambda s: set(re.findall(r'^  (?:async |get |set )*(\w+)\(', s, re.M)) | set(re.findall(r'this\.(\w+)\s*=(?!=)', s)); clash = made(disk) & (made(js) | set(re.findall(r'this\.(\w+)', js))) - {'bring', 'componentDidMount', 'componentDidUpdate', 'holds', 'leave', 'more', 'outDo', 'real', 'sum', 'release', 'ROOT', 'still', 'born', 'sky'}
+disk = (A / 'disk.js').read_text('utf8'); made = lambda s: set(re.findall(r'^  (?:async |get |set )*(\w+)\(', s, re.M)) | set(re.findall(r'this\.(\w+)\s*=(?!=)', s)); clash = made(disk) & (made(js) | set(re.findall(r'this\.(\w+)', js))) - {'bring', 'componentDidMount', 'componentDidUpdate', 'holds', 'leave', 'more', 'outDo', 'real', 'sum', 'release', 'ROOT', 'still', 'born', 'sky', 'keepPrefs', 'libMove', 'linkSet', 'linkCopy'}
 if clash: sys.exit(f'names that the mockup already uses: {sorted(clash)}')
 body = put(body, ('>Try the sample photo</button>', ' hidden>Try the sample photo</button>'))
 out('app.js', '// Made by tools/make.py from the mockup. Do not edit here.\n' + js.rstrip() + '\n' + disk)
@@ -77,7 +77,9 @@ html{{background:#141414;color-scheme:dark}}[hidden]{{display:none !important}}
 <script src="/pbr.js"></script>
 <script src="/cut.js"></script>
 <script src="/ball.js"></script>
+<script src="/model.js"></script>
 <script src="/app.js"></script>
+<script src="/ai.js"></script>
 </body>
 </html>
 ''')

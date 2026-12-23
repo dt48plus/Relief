@@ -24,7 +24,7 @@ More in [docs/previews](docs/previews).
 ![The Photo screen](docs/photo.png)
 
 1. **Photo.** Open a photo or drop one. Its light and color settings are on the left. A click selects the surface under the pointer; Smaller, Larger, Add, Remove and Draw around correct it. A square shows the part that will repeat, laid flat on the surface: Relief finds the direction of a wall or a floor by itself. When it is wrong, choose "4 corners" and click the four corners of anything that is a rectangle in reality. "Looks like" is a guess: choose the right kind when it is wrong, it sets how strong the relief is. Then "Make material".
-2. **Material.** The 3D view, the maps in a row under it, and the settings of the map you click. Raise, Lower and Flatten paint the height by hand.
+2. **Material.** The 3D view, the maps in a row under it, and the settings of the map you click. The eye on a map shows it on the object. Raise, Lower and Flatten paint the height by hand.
 3. **3D view.** The same object alone, in six lights.
 4. **Library.** Everything you saved.
 
@@ -40,9 +40,31 @@ More in [docs/previews](docs/previews).
 | Ctrl+Z | Undo |
 | Ctrl+Y | Redo |
 
+**Regenerate.** Reads the height from the photo again in another way: by color, by dark or bright pieces, flat with cracks, and more. The four pictures show the material on the left and its height on the right; "Before" is what you had. On 75 scans with a known height, the best of the four after one click was closer to the truth than the first try on one surface out of four (average match 0.39, then 0.45). The first try stays the most probable.
+
+**Your own model.** "Import model" opens OBJ, FBX, USD, USDA, USDC and USDZ, 4 million triangles at most. It is turned upright, scaled and put on the floor. "Free camera" flies around it; F brings the view back. The cross takes it out again.
+
+**Settings.** The gear at the top right: what a new material starts with, the object and the light Relief opens with, the export, the folder of the library, and the connection for AI apps.
+
 **Files.** Each saved material has a folder in `Documents\Relief`: its settings, the pixels of the photo it was made from, a picture, and the maps you export (`1K`, `2K`, `4K`, `8K`). Materials that are not saved yet wait in `%LOCALAPPDATA%\Relief`. A deleted material goes to the Recycle Bin.
 
 **Export.** *Light*: base color, normal and ARM (AO, roughness, metal) as JPEG, height as a PNG of 16 bits at half the size. *Lossless*: six PNG, height in 16 bits. The window tells the weight before you export.
+
+## Connect an AI
+
+Claude and other AI apps can work in the window of Relief through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP): open a photo, select a surface, make the material, look at it, change it, save and export. You see every step, and Undo takes it back. No tool deletes anything.
+
+Press the gear, then Connect an AI: On. The buttons copy what each app asks for:
+
+| | |
+|---|---|
+| Claude Code | `claude mcp add --scope user relief -- "C:\...\Relief.exe" --mcp` |
+| Claude app | the same program and `--mcp`, for `claude_desktop_config.json` |
+| Other app | the address `http://127.0.0.1:47815/mcp` and the header `Authorization: Bearer <key>` |
+
+It is off until you turn it on. It answers this computer only, and only with the key, which Relief makes at random; "New key" shuts out every app that has the old one. With `--mcp`, Relief opens by itself when it is closed.
+
+An AI app sees the pictures that Relief shows it and may send them to its own service. It can open photos and models from this computer when it knows their path, no other kind of file.
 
 ## Needs
 
@@ -54,12 +76,14 @@ Windows 10 or 11 with Microsoft Edge WebView2 (part of Windows 11) and a graphic
 |---|---|
 | `src/main.rs` | The window. It shows the page of `app/` in WebView2 and answers its requests. |
 | `src/files.rs` | The library on the disk. |
+| `src/mcp.rs`, `src/tools.json`, `app/ai.js` | The connection for AI apps: who gets in, what they may ask, and what each tool does in the window. |
 | `src/images.rs` | Maps on their way to PNG and JPEG, packed on all cores while the graphics card draws them. |
 | `app/cut.js` | The engine on the processor, in its own thread: selection, straightening, tile, height, roughness. |
 | `app/pbr.js` | The engine on the graphics card, in its own thread: detail for 2K to 8K, normal, AO, the 3D view, the brush. |
+| `app/model.js` | Reads OBJ, FBX and USD, turns a model upright and puts it on the floor. |
 | `app/disk.js`, `app/view.js` | What real files need, and the small layer that draws the page. |
 | `tools/notices.py` | Writes the list of what is not ours. |
-| `app/app.js`, `cut.js`, `pbr.js`, `ball.js`, `index.html` | Made by `tools/make.py` from the mockup. Do not edit them here. |
+| `app/app.js`, `cut.js`, `pbr.js`, `model.js`, `ball.js`, `index.html` | Made by `tools/make.py` from the mockup. Do not edit them here. |
 
 No library of ready materials: every map is computed from the pixels of the photo. The upscaler is a very small network of our own, inside `pbr.js`; it runs on the graphics card.
 

@@ -360,23 +360,58 @@
     const wd = blur(LB.map((v, i) => (v * (1 - .85 * Q[i])) ** 2), h, h, Math.max(3, h * .03), true), mid = wd.reduce((x, y) => x + y) / wd.length + 1e-9, LM = blur(L1, h, h, 2, true), av = L1.reduce((x, y) => x + y) / L1.length, D = new Float32Array(h * h * 4);
     for (let i = 0; i < wd.length; i++) { const o = i * 4; D[o] = B[0][i]; D[o + 1] = B[1][i]; D[o + 2] = B[2][i]; D[o + 3] = Math.max(.4, Math.min(1.5, Math.sqrt(wd[i] / mid))) * Math.max(.35, Math.min(1.25, Math.sqrt((LM[i] + .02) / (av + .02)))); } yield .4;      // calm places stay calm, dark places too
     // Color to height and roughness. Light shows the slope, not the height: a shape half as wide is about half as high.
-    const n2 = Z * Z, g = rs(L.map(v => LOG[v < 0 ? 0 : v > 1 ? 4096 : v * 4096 | 0]), n, Z); let H, R, kh, kr, amt = 0; const cav = new Float32Array(n2); yield .5;
+    const n2 = Z * Z, g = rs(L.map(v => LOG[v < 0 ? 0 : v > 1 ? 4096 : v * 4096 | 0]), n, Z); let H, R, kh, kr, amt = 0, cav = new Float32Array(n2); yield .5;
     if (given) { const l = blur(g, Z, Z, 1, true), d = g.map((v, i) => v - l[i]), s = Math.max(.35, pct(d, .99) - pct(d, .01)); H = given.h.slice(); R = given.r.slice(); kh = .05 / s; kr = .06 / s; }
     else {
-      const [near, far] = [1, 11].map(r => wide(g, Z, Z, r, true)), [r0, r1] = K.rough, m = Z / 2, sun = /wood|plant|fabric|metal/.test(kind) ? { x: 0, y: 0, sure: 0, net: 0 } : light(half2(g, Z), m); yield .6;      // slats, leaves, threads and wires lie on top of each other: bright is high there, and their shadows would fool the light
-      const P = sun.net > .48 ? -1 : 1, ro = .65 * ramp(sun.sure, 2.4, 3.4), [A, B] = waves(g, new Float32Array(n2)); yield .7;      // P: 1 dark is low, -1 bright is low. ro: how much of the shading is sun
-      for (let y = 0; y < Z; y++) for (let x = 0; x < Z; x++) {
-        const i = y * Z + x, a = (x < m ? x : x - Z) / Z, b = (y < m ? y : y - Z) / Z, u = a * a + b * b, v = u * u, w = Math.sqrt(u); if (!i || x === m || y === m) { A[i] = B[i] = 0; continue; }
-        const e = Math.sqrt(w), f = Math.sqrt(Math.sqrt(e)), s = ro * (a * sun.x + b * sun.y) / w, k = .019 / n2 * v / (v + 7e-10) * f / w / (1 + s * s), p = A[i], t = B[i], c = k * (P * p - s * t), d = k * (P * t + s * p), z = 22.3 * v / (v + 8e-8) * e * Math.sqrt(e); A[i] = c - d * z; B[i] = d + c * z;      // the best guess when brightness = P * height * w + sun * slope. z: a second, sharper copy for the roughness
-      }
-      [R, H] = waves(B, A); for (let i = 0; i < n2; i++) { R[i] *= R[i] < 0 ? -2 : -1; cav[i] = Math.max(0, far[i] - near[i] - .05); }      // hollows are rough, tops are worn
-      const norm = (a, k) => { const q = new Float32Array(n2 / 7 + 1 | 0).map((_, i) => a[i * 7]).sort(), lo = q[374], hi = q[q.length - 375], s = k * Math.max(hi - lo, FLAT), m = (lo + hi) / 2; for (let i = 0; i < n2; i++) a[i] = (a[i] - m) / s; return s; }, sh = norm(H, 1.153), sr = norm(R, 1);      // from the lowest to the highest hundredth. A flat surface stays flat: its noise is not stretched into relief
-      for (let i = 0; i < n2; i++) { const v = H[i], a = Math.abs(v); H[i] = .5 + (a < .35 ? v : Math.sign(v) * (.5 - .15 * Math.exp((.35 - a) / .15))); R[i] = r0 + (r1 - r0) * (.5 + R[i]); } kh = .026 * P / sh; kr = -0.644 * P * (r1 - r0) / sr;      // soft ends: no flat patches where the height stops. kh, kr: what the filter does to shapes too small for this tile
+      const sun = /wood|plant|fabric|metal/.test(kind) ? { x: 0, y: 0, sure: 0, net: 0 } : light(half2(g, Z), Z / 2); yield .6;      // slats, leaves, threads and wires lie on top of each other: bright is high there, and their shadows would fool the light
+      ({ H, R, cav, kh, kr } = shape(g, g, K, sun.net > .8 ? -1 : 1, -.875, .65 * ramp(sun.sure, 2.4, 3.4), sun)); yield .8;
     }
-    const flip = a => { const o = new Float32Array(n2); for (let y = 0; y < Z; y++) o.set(a.subarray((Z - 1 - y) * Z, (Z - y) * Z), y * Z); return o; }, clip = a => a.map(v => v < 0 ? 0 : v > 1 ? 1 : v), f = flip(H), g4 = blur(clip(f), Z, Z, 4, true), g24 = wide(clip(f), Z, Z, 24, true), j = given && given.j ? blur(flip(given.j), Z, Z, 1, true) : null, data = new Float32Array(n2 * 4), low = new Float32Array(n2 * 4), rgb = new Float32Array(n * n * 4); let mean = 0;
-    for (let i = 0; i < n2; i++) { const o = i * 4; data[o] = f[i]; data[o + 1] = g4[i]; data[o + 2] = g24[i]; data[o + 3] = j ? j[i] : 0; const r = R[i] < 0 ? 0 : R[i] > 1 ? 1 : R[i]; low[o] = g[i]; low[o + 1] = r; low[o + 2] = cav[i]; mean += r; }      // data: height and its wide shapes, rows going up like on the graphics card
-    for (let i = 0; i < n * n; i++) { rgb[i * 4] = c[0][i]; rgb[i * 4 + 1] = c[1][i]; rgb[i * 4 + 2] = c[2][i]; } if (!given) amt = Math.round(Math.max(5, Math.min(K.set.amt, Math.tan(K.steep / 57.3) / (slope(clip(H)) + 1e-6) / .14 * 100)));      // relief from the slope a real surface of this kind has
-    return { n, rgb, D, data, low, mean: mean / n2, crisp, fall, kh, kr, amt };
+    const rgb = new Float32Array(n * n * 4); for (let i = 0; i < n * n; i++) { rgb[i * 4] = c[0][i]; rgb[i * 4 + 1] = c[1][i]; rgb[i * 4 + 2] = c[2][i]; } if (!given) amt = steep(H, K);
+    return { n, kind, rgb, D, ...maps(H, R, cav, g, given && given.j), crisp, fall, kh, kr, amt };
+  }
+  const clip = a => a.map(v => v < 0 ? 0 : v > 1 ? 1 : v), steep = (H, K) => Math.round(Math.max(5, Math.min(K.set.amt, Math.tan(K.steep / 57.3) / (slope(clip(H)) + 1e-6) / .14 * 100)));      // relief from the slope a real surface of this kind has
+  function shape(g, S, K, P, E, ro, sun) {                       // height and roughness from a signal S, as strong as the brightness g. P: 1 dark is low, -1 bright is low. E: how much weaker a finer shape is. ro: how much of the shading is sun
+    const n2 = Z * Z, m = Z / 2, cav = new Float32Array(n2), [near, far] = [1, 11].map(r => wide(g, Z, Z, r, true)), [r0, r1] = K.rough, own = E === -.875, U = .0625 ** (-.875 - E), [A, B] = waves(S, new Float32Array(n2));
+    for (let y = 0; y < Z; y++) for (let x = 0; x < Z; x++) {
+      const i = y * Z + x, a = (x < m ? x : x - Z) / Z, b = (y < m ? y : y - Z) / Z, u = a * a + b * b, v = u * u, w = Math.sqrt(u); if (!i || x === m || y === m) { A[i] = B[i] = 0; continue; }
+      const e = Math.sqrt(w), f = Math.sqrt(Math.sqrt(e)), s = ro ? ro * (a * sun.x + b * sun.y) / w : 0, k = .019 / n2 * v / (v + 7e-10) * (own ? f / w : w ** E * U) / (1 + s * s), p = A[i], t = B[i], c = k * (P * p - s * t), d = k * (P * t + s * p), z = 22.3 * v / (v + 8e-8) * e * Math.sqrt(e); A[i] = c - d * z; B[i] = d + c * z;      // the best guess when brightness = P * height * w + sun * slope. z: a second, sharper copy for the roughness
+    }
+    const [R, H] = waves(B, A); for (let i = 0; i < n2; i++) { R[i] *= R[i] < 0 ? -2 : -1; cav[i] = Math.max(0, far[i] - near[i] - .05); }      // hollows are rough, tops are worn
+    const norm = (a, k) => { const q = new Float32Array(n2 / 7 + 1 | 0).map((_, i) => a[i * 7]).sort(), lo = q[374], hi = q[q.length - 375], s = k * Math.max(hi - lo, FLAT), m = (lo + hi) / 2; for (let i = 0; i < n2; i++) a[i] = (a[i] - m) / s; return s; }, sh = norm(H, 1.153), sr = norm(R, 1);      // from the lowest to the highest hundredth. A flat surface stays flat: its noise is not stretched into relief
+    for (let i = 0; i < n2; i++) { const v = H[i], a = Math.abs(v); H[i] = .5 + (a < .35 ? v : Math.sign(v) * (.5 - .15 * Math.exp((.35 - a) / .15))); R[i] = r0 + (r1 - r0) * (.5 + R[i]); }      // soft ends: no flat patches where the height stops
+    let q = P; if (S !== g) { const l = blur(g, Z, Z, 2, true), k = blur(S, Z, Z, 2, true); let x = 0, y = 1e-9; for (let i = 0; i < n2; i++) { const d = g[i] - l[i]; x += d * (S[i] - k[i]); y += d * d; } q *= Math.max(-1.5, Math.min(1.5, x / y * Math.min(2.5, 8 ** (E + .875)))); }      // the finest shapes come from the brightness of the photo, as far as this signal goes along with it
+    return { H, R, cav, kh: .026 * q / sh, kr: -0.644 * q * (r1 - r0) / sr };      // kh, kr: what the filter does to shapes too small for this tile
+  }
+  function maps(H, R, cav, g, joints) {                          // as the graphics card wants them. data: height and its wide shapes, rows going up
+    const n2 = Z * Z, flip = a => { const o = new Float32Array(n2); for (let y = 0; y < Z; y++) o.set(a.subarray((Z - 1 - y) * Z, (Z - y) * Z), y * Z); return o; }, f = flip(H), g4 = blur(clip(f), Z, Z, 4, true), g24 = wide(clip(f), Z, Z, 24, true), j = joints ? blur(flip(joints), Z, Z, 1, true) : null, data = new Float32Array(n2 * 4), low = new Float32Array(n2 * 4); let mean = 0;
+    for (let i = 0; i < n2; i++) { const o = i * 4; data[o] = f[i]; data[o + 1] = g4[i]; data[o + 2] = g24[i]; data[o + 3] = j ? j[i] : 0; const r = R[i] < 0 ? 0 : R[i] > 1 ? 1 : R[i]; low[o] = g[i]; low[o + 1] = r; low[o + 2] = cav[i]; mean += r; }
+    return { data, low, mean: mean / n2 };
+  }
+  // ---- One photo, several heights. A photo does not say how deep a thing is: it can be read in more than one way, and no figure of the photo tells which one is right (tried on 90 scanned surfaces: a choice made by the
+  // program is no better than always the same reading). A look tells at once. So Regenerate shows other readings: in this order each one is most often right where those before it are wrong.
+  const READS = { dark: ['light', 1, -.875], color: ['color', 1, -.7], tint: ['tint', 1, -.7], fine: ['fine', 1, 0], clean: ['clean', 1, -.7], stones: ['round', -1, -.7], bright: ['light', -1, -.875], cracks: ['cracks', 1, -.7], bumps: ['round', 1, -.7], broad: ['light', 1, -1.4] };
+  function signal(of, c, g) {                                  // c: the logarithm of the three colors, 512 wide
+    const n = Z * Z, w = (a, r) => (r > 6 ? wide : blur)(a, Z, Z, r, true), make = f => Float32Array.from({ length: n }, (_, i) => f(i)); if (of === 'light') return g;
+    if (of === 'color') return make(i => Math.max(c[0][i], c[1][i], c[2][i]) - Math.min(c[0][i], c[1][i], c[2][i])); if (of === 'tint') return make(i => c[1][i] - c[0][i]);
+    if (of === 'fine') { const l = w(g, 24), s = w(make(i => (g[i] - l[i]) ** 2), 24); return make(i => (g[i] - l[i]) / (Math.sqrt(Math.max(0, s[i])) + .1)); }
+    if (of === 'cracks') { const o = new Float32Array(n); for (const r of [3, 6, 12]) { const a = w(g, r / 3), b = w(g, r * 2); for (let i = 0; i < n; i++) o[i] += Math.min(0, a[i] - b[i]); } return o; }
+    if (of === 'round') { const a = w(g, 1), b = w(g, 24), s = dev(make(i => a[i] - b[i])) + 1e-6, m = make(i => 1 / (1 + Math.exp((b[i] - a[i]) / s * 3))), o = new Float32Array(n); for (const r of [4, 8, 15]) { const q = w(m, r); for (let i = 0; i < n; i++) o[i] += q[i] * m[i]; } return o; }
+    const x = make(i => c[0][i] - c[1][i]), y = make(i => c[2][i] - (c[0][i] + c[1][i]) / 2), [mx, my, mz] = [x, y, g].map(a => w(a, 60)), [xx, yy, xy, xz, yz] = [[x, x, mx, mx], [y, y, my, my], [x, y, mx, my], [x, g, mx, mz], [y, g, my, mz]].map(([a, b, p, q]) => w(make(i => (a[i] - p[i]) * (b[i] - q[i])), 60));      // clean: what color says about brightness around every place is paint or a stain, and goes
+    return make(i => { const p = xx[i] + 1e-4, q = yy[i] + 1e-4, d = p * q - xy[i] ** 2; return g[i] - ((xz[i] * q - yz[i] * xy[i]) * (x[i] - mx[i]) + (yz[i] * p - xz[i] * xy[i]) * (y[i] - my[i])) / d; });
+  }
+  const print = H => { const l = wide(H, Z, Z, 24, true); let a = H.map((v, i) => v - l[i]); a = half2(half2(a, Z), Z / 2); const s = dev(a) + 1e-9, m = a.reduce((x, y) => x + y) / a.length; return a.map(v => (v - m) / s); }, alike = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s / a.length; };
+  // rgb, n wide: the tile of a material. now: the reading on the screen, '' for the first one. seen: those that were shown. want: exactly these. 'color+fine': the wide shapes of one and the fine ones of the other
+  function* others({ rgb, n, kind, now = '', seen = [], want, count = 3 }) {
+    const K = KIND[kind] || KIND.stone, n2 = Z * Z, enc3 = [0, 1, 2].map(j => { const a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = rgb[i * 4 + j]; return a; }), at512 = a => rs(a.map(v => LOG[v < 0 ? 0 : v > 1 ? 4096 : v * 4096 | 0]), n, Z), g = at512(luma(enc3)), c = enc3.map(at512), all = Object.keys(READS), size = dev(g), out = [], had = []; yield .15;
+    const read = key => {
+      const [a, b] = key.split('+'), [of, way, E] = READS[a], raw = signal(of, c, g); if (!want && of !== 'light' && dev(blur(raw, Z, Z, 2, true)) < .05) return null; const fit = s => { if (s === g) return g; const k = size / (dev(s) + 1e-9), m = s.reduce((x, y) => x + y) / n2; return s.map(v => (v - m) * k); }; let S = fit(raw), P = way, e = E;      // a grey surface says nothing with its colors
+      if (b) { const [of2, way2, E2] = READS[b], T = fit(signal(of2, c, g)), l = blur(S, Z, Z, 6, true), t = blur(T, Z, Z, 6, true); S = S.map((v, i) => way * l[i] + way2 * (T[i] - t[i])); P = 1; e = (E + E2) / 2; } const r = shape(g, S, K, P, e, 0); return { key, ...r, print: print(r.H) };
+    }, give = ({ key, H, R, cav, kh, kr }) => ({ key, ...maps(H, R, cav, g), kh, kr, amt: steep(H, K) });
+    if (want) { for (const k of want) out.push(give(read(k))); return out; }
+    const net = /wood|plant|fabric|metal/.test(kind) ? 0 : light(half2(g, Z), Z / 2).net, first = net > .8 ? 'bright' : 'dark'; if (net > .3) all.splice(1, 0, all.splice(all.indexOf(first === 'dark' ? 'bright' : 'dark'), 1)[0]); had.push(read(now || first)); yield .3;
+    const fresh = k => k !== now && k !== first && !seen.includes(k), base = now.split('+')[0] || first, list = [...all.filter(fresh), ...all.filter(k => k !== base).map(k => base + '+' + k).filter(fresh)];
+    for (const key of list) { if (out.length === count) break; const r = read(key); if (!r || had.some(h => alike(h.print, r.print) > .92)) { seen.push(key); continue; } had.push(r); out.push(give(r)); yield .3 + .7 * out.length / count; }      // two that say the same are one
+    return { list: out, seen, over: out.length < count };
   }
   const bytes = (c, m) => { const o = new Uint8ClampedArray(m * m * 4); for (let i = 0; i < m * m; i++) { o[i * 4] = c[0][i] * 255; o[i * 4 + 1] = c[1][i] * 255; o[i * 4 + 2] = c[2][i] * 255; o[i * 4 + 3] = 255; } return o; };      // clamped array: it rounds by itself
   const KIND = {                                               // starting settings; the user can change the kind before making the material
@@ -424,7 +459,7 @@
   function seam(a, w, h) {                                     // test figure: jump across the edges against the usual jump inside; 1 is perfect
     let e = 0, i = 0; for (let y = 0; y < h; y++) { e += Math.abs(a[y * w] - a[y * w + w - 1]); for (let x = 1; x < w; x++) i += Math.abs(a[y * w + x] - a[y * w + x - 1]) / (w - 1); } let f = 0, j = 0; for (let x = 0; x < w; x++) { f += Math.abs(a[x] - a[(h - 1) * w + x]); for (let y = 1; y < h; y++) j += Math.abs(a[y * w + x] - a[(y - 1) * w + x]) / (h - 1); } return [e / i, f / j];
   }
-  const CUT = { N, rs, KIND, steps, given, now, outline, peek, open, cost, levels, reach, select, lasso, square, guess, make, seam };
+  const CUT = { N, rs, KIND, steps, given, now, others, READS, outline, peek, open, cost, levels, reach, select, lasso, square, guess, make, seam };
   // Settings of the photo itself, each from -100 to 100: one curve for each channel, then the saturation. The page shows them with the same curves in a filter, so what is seen is what is used.
   function tone(t) {
     if (!t || !Object.values(t).some(v => v)) return null; const v = k => (t[k] || 0) / 100, a = v('temp') / 2, g = [2 ** a, 2 ** (-v('tint') / 2), 2 ** -a], all = 2 ** (2 * v('ex')) / (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]), lo = v('lo') * (v('lo') > 0 ? 2.2 : .9), hi = v('hi') * (v('hi') < 0 ? 2.2 : .9);

@@ -13,6 +13,7 @@ use windows_sys::Win32::UI::{Shell::*, WindowsAndMessaging::{MessageBoxW, MB_ICO
 const OURS: [&str; 4] = ["material.json", "paint.bin", "preview.png", "now.json"];
 
 pub struct Store { pub root: PathBuf, pub own: PathBuf }
+pub static OWNER: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);      // the window that a dialog of Windows belongs to
 
 impl Store {
     pub fn open() -> io::Result<Store> {
@@ -20,7 +21,18 @@ impl Store {
             Some(h) => (h.join("Library"), h.join("own")),
             None => (documents().join("Relief"), PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?).join("Relief")),
         };
-        fs::create_dir_all(own.join("drafts"))?; Ok(Store { root, own })
+        fs::create_dir_all(own.join("drafts"))?; let mut s = Store { root, own }; if let Some(p) = s.setting("library").as_str().map(PathBuf::from).filter(|p| p.is_dir()) { s.root = p; } Ok(s)      // a disk that is not there today: the usual folder
+    }
+
+    /// What the user chose for the program: settings.json in its own folder.
+    pub fn setting(&self, key: &str) -> Value { fs::read(self.own.join("settings.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map_or(Value::Null, |v| v[key].clone()) }
+    pub fn set(&self, key: &str, to: Value) -> Result<(), String> {
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(()); let _one = ONE.lock().unwrap(); let p = self.own.join("settings.json"); let mut v = fs::read(&p).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).filter(Value::is_object).unwrap_or(json!({})); v[key] = to; put(&p, format!("{v:#}").as_bytes())
+    }
+    /// Another folder for the library, from the next start on. Nothing is moved. Empty: the user closed the dialog.
+    pub fn library(&self, to: &str) -> Result<String, String> {
+        let Some(p) = (if to.is_empty() { choose() } else { Some(to.into()) }) else { return Ok(String::new()) }; if !p.is_dir() { return Err("This is not a folder".into()); } let t = p.join("relief.part"); fs::write(&t, b"").and_then(|_| fs::remove_file(&t)).map_err(|_| "Relief cannot write in this folder")?;
+        let p = p.to_string_lossy().into_owned(); self.set("library", json!(p))?; Ok(p)
     }
 
     /// The folder of a material or of a draft. Names come from the page: they stay names, never paths.
@@ -78,6 +90,15 @@ impl Store {
     pub fn keep_place(&self, x: i32, y: i32, w: u32, h: u32, max: bool) { let _ = put(&self.own.join("window.txt"), format!("{x} {y} {w} {h} {}", max as u8).as_bytes()); }
 }
 
+fn choose() -> Option<PathBuf> {
+    use windows::{core::w, Win32::{Foundation::HWND, System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_APARTMENTTHREADED}, UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH}}};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?; d.SetOptions(d.GetOptions().ok()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?; d.SetTitle(w!("Folder of the library")).ok()?;
+        d.Show(Some(HWND(OWNER.load(std::sync::atomic::Ordering::Relaxed) as _))).ok()?; let p = d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?; let s = p.to_string().ok(); CoTaskMemFree(Some(p.0 as _)); s.map(PathBuf::from)
+    }
+}
+/// A name for a header: letters outside ASCII as %xx.
+pub fn coded(n: &str) -> String { n.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect() }
 fn why(e: io::Error) -> String { e.to_string() }
 fn photo(f: &str) -> bool { f.starts_with("photo-") && f.ends_with(".png") && plain(f).is_ok() }
 fn ours(f: &str) -> Result<&str, String> { if OURS.contains(&f) || photo(f) { Ok(f) } else { Err("not one of our files".into()) } }
@@ -118,6 +139,10 @@ mod tests {
         assert!(store("n").load("Cliff", "../x").is_err()); assert!(store("n").target("Cliff", "..", "a.png").is_err());
     }
     #[test] fn fields() { let q = "name=Cl%C3%A9ff%202&to=a+b&x=%zz&y=%"; assert_eq!(field(q, "name"), "Cléff 2"); assert_eq!(field(q, "to"), "a b"); assert_eq!(field(q, "x"), "%zz"); assert_eq!(field(q, "y"), "%"); assert_eq!(field(q, "ame"), ""); }
+    #[test] fn settings_and_another_library() {
+        let s = store("s"); assert!(s.setting("prefs").is_null()); s.set("prefs", json!({ "size": 2048 })).unwrap(); s.set("mcp", json!({ "on": true })).unwrap(); assert_eq!(s.setting("prefs")["size"], 2048); assert!(s.library("Z:\\nothing").is_err()); let p = s.own.join("drafts"); assert_eq!(s.library(&p.to_string_lossy()).unwrap(), p.to_string_lossy()); assert_eq!(s.setting("library"), json!(p.to_string_lossy()));
+        fs::write(s.own.join("settings.json"), "half").unwrap(); assert!(s.setting("mcp").is_null()); s.set("mcp", json!(1)).unwrap(); assert_eq!(s.setting("mcp"), 1); assert_eq!(coded("Clé 1.png"), "Cl%C3%A9%201.png"); let _ = fs::remove_dir_all(s.own.parent().unwrap());
+    }
     #[test] fn a_draft_is_saved_replaced_and_renamed() {
         let s = store("d"); s.save("~1", "photo-1.png", b"one").unwrap(); s.save("~1", "material.json", br#"{"photo":"photo-1.png","date":5}"#).unwrap(); assert_eq!(s.list()[0]["file"], "~1");
         s.copy("~1", "Cliff", "photo-1.png").unwrap(); s.save("Cliff", "material.json", br#"{"photo":"photo-1.png","date":6}"#).unwrap(); s.delete("~1").unwrap(); let l = s.list(); assert_eq!((l.as_array().unwrap().len(), &l[0]["file"]), (1, &json!("Cliff"))); assert_eq!(s.load("Cliff", "photo-1.png").unwrap(), b"one");

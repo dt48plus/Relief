@@ -1,10 +1,11 @@
 // The real program, driven from outside: node drive.mjs <act> ... The window stays off the screen (RELIEF_HOME) and has a library of its own.
 import { createRequire } from 'module'; import { spawn, execFileSync } from 'child_process'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+export const flags = () => FLAGS;
 const { chromium } = createRequire(process.env.PLAYWRIGHT ? process.env.PLAYWRIGHT + '/' : import.meta.url)('playwright');
-const S = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/'), EXE = process.env.RELIEF_EXE || S + '/../target/release/Relief.exe', HOME = process.env.RELIEF_TEST_HOME || S + '/home', PORT = 9300 + process.pid % 600; let fails = 0;
+const S = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/'), EXE = process.env.RELIEF_EXE || S + '/../target/release/Relief.exe', HOME = process.env.RELIEF_TEST_HOME || S + '/home', PORT = 9300 + process.pid % 600, FLAGS = '--remote-debugging-port=' + PORT + ' --disable-features=CalculateNativeWinOcclusion'; let fails = 0;
 export const ok = (n, a) => { if (!a) fails++; console.log((a ? 'ok   ' : 'FAIL ') + n); }, home = HOME, lib = HOME + '/Library', photos = S + '/photos/';
 export async function open(...args) {
-  const t = Date.now(), child = spawn(EXE, args, { env: { ...process.env, RELIEF_HOME: HOME, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + PORT + ' --disable-features=CalculateNativeWinOcclusion' }, stdio: 'inherit' }), gone = new Promise(r => child.on('exit', c => r(c))); kids.push(child); return join(child, gone, t);
+  const t = Date.now(), child = spawn(EXE, args, { env: { ...process.env, RELIEF_HOME: HOME, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: FLAGS }, stdio: 'inherit' }), gone = new Promise(r => child.on('exit', c => r(c))); kids.push(child); return join(child, gone, t);
 }
 // after the page or all of WebView2 died: the window that came back. fresh: the program started itself again, under another number
 export async function again(p, fresh) {
@@ -14,6 +15,11 @@ export async function again(p, fresh) {
   }
   const parts = () => fetch('http://127.0.0.1:' + PORT + '/json').then(r => r.json()).then(l => l.filter(x => x.type === 'worker').map(x => x.url).sort().join()).catch(() => ''), old = p.parts; await p.context().browser()?.close().catch(() => {});
   for (let i = 0; ; i++) { const l = await parts(); if (l && l !== old) break; if (i > 300) throw Error('the page did not come back'); await new Promise(r => setTimeout(r, 100)); } return join(child, gone, t);      // while the dead page is still listed, a connection finds nothing and never will
+}
+// a window that something else opened, with the flags of this test: the program above the browser that listens at our port
+export async function found() {
+  const t = Date.now(), id = +execFileSync('powershell', ['-NoProfile', '-Command', `$b = (Get-NetTCPConnection -LocalPort ${PORT} -State Listen | Select-Object -First 1).OwningProcess; (Get-CimInstance Win32_Process -Filter "ProcessId=$b").ParentProcessId`]).toString().trim(); if (!id) throw Error('no window at our port');
+  const child = { pid: id, exitCode: null, kill: () => { try { process.kill(id); } catch { } } }; kids.push(child); return join(child, (async () => { for (;;) { try { process.kill(id, 0); } catch { return 0; } await new Promise(r => setTimeout(r, 50)); } })(), t);
 }
 async function join(child, gone, t) {
   let b; for (let i = 0; i < 300 && !b; i++) { await new Promise(r => setTimeout(r, 150)); b = await chromium.connectOverCDP('http://127.0.0.1:' + PORT).catch(() => null); } if (!b) { child.kill(); throw Error('the window did not open'); }
