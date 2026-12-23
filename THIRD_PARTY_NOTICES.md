@@ -6,6 +6,14 @@ Relief contains the parts below. Each keeps its own licence.
 
 The object of the 3D view is the shader ball of MaterialX, https://github.com/AcademySoftwareFoundation/MaterialX (`resources/Geometry`), under the Apache License 2.0. Packed in another format for Relief.
 
+## Photos
+
+The photos in `tests/real`, and the pictures and maps of `docs` made from them, come from three scenes of Poly Haven, CC0. By Greg Zaal, backplates by Rico Cilliers. They are not in the program.
+
+- Red Wall, https://polyhaven.com/a/red_wall
+- Roofless Ruins, https://polyhaven.com/a/roofless_ruins
+- Rhodes Memorial, https://polyhaven.com/a/rhodes_memorial
+
 ## Rust libraries
 
 | Library | Licence | Source |

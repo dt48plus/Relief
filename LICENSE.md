@@ -20,7 +20,7 @@ You can:
 Unless the author has given you written permission, you may not:
 
 - Sell, rent or bundle Relief, or charge for access to it.
-- Share the files themselves somewhere else. Link to the official page instead: https://ilhanturan.fr
+- Share the files themselves somewhere else. Link to the official page instead: https://github.com/dt48plus/Relief
 - Publish Relief, its code or a changed version of it as a tool of your own.
 - Use it to train an AI that copies what it does. This applies to the extent the law allows.
 - Remove the author's name or this licence.

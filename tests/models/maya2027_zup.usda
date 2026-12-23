@@ -1,0 +1,296 @@
+#usda 1.0
+(
+    defaultPrim = "grp"
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+
+def Xform "grp" (
+    kind = "component"
+)
+{
+    float3 xformOp:scale = (0.5, 0.5, 0.5)
+    double3 xformOp:translate = (7, 2, -4)
+    float3 xformOp:translate:pivot = (3, 1, -2)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+    def Mesh "body" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform bool doubleSided = 1
+        float3[] extent = [(-0.4647059, -0.9410633, -0.7247358), (0.71176475, 0.45071635, 1.097662)]
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 1, 0, 1, 7, 5, 3, 6, 0, 2, 4]
+        rel material:binding = </grp/mtl/initialShadingGroup>
+        point3f[] points = [(-0.4647059, -0.058710366, 1.097662), (0.71176475, -0.058710366, 1.097662), (-0.4647059, 0.45071635, 0.80354434), (0.71176475, 0.45071635, 0.80354434), (-0.4647059, -0.4316366, -0.7247358), (0.71176475, -0.4316366, -0.7247358), (-0.4647059, -0.9410633, -0.4306181), (0.71176475, -0.9410633, -0.4306181)]
+        texCoord2f[] primvars:st = [(0.33, 0), (0.66333336, 0), (0.33, 0.25), (0.66333336, 0.25), (0.33, 0.5), (0.66333336, 0.5), (0.33, 0.75), (0.66333336, 0.75), (0.33, 1), (0.66333336, 1), (1, 0), (1, 0.25), (0, 0), (0, 0.25)] (
+            customData = {
+                dictionary Maya = {
+                    token name = "map1"
+                }
+            }
+            interpolation = "faceVarying"
+        )
+        int[] primvars:st:indices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 9, 8, 1, 10, 11, 3, 12, 0, 2, 13]
+        float3 xformOp:rotateXYZ = (30, 0, 0)
+        float3 xformOp:scale = (1.7, 1.7, 1.7)
+        double3 xformOp:translate = (-1.28149986178272e-8, -4.315600710125267e-8, 1.5000000314939916)
+        float3 xformOp:translate:pivot = (0.3, -0.2, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        def GeomSubset "back"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [2]
+        }
+
+        def GeomSubset "bottom"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [3]
+        }
+
+        def GeomSubset "front"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [0]
+        }
+
+        def GeomSubset "left"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [5]
+        }
+
+        def GeomSubset "right"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [4]
+        }
+
+        def GeomSubset "top"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [1]
+        }
+    }
+
+    def Mesh "hat" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform bool doubleSided = 1
+        float3[] extent = [(0.12544563, -0.31764707, -0.11791837), (0.6983025, 0.1529412, 0.4694394)]
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 1, 0, 1, 7, 5, 3, 6, 0, 2, 4]
+        rel material:binding = </grp/mtl/initialShadingGroup>
+        point3f[] points = [(0.12544563, -0.31764707, 0.10894786), (0.42793393, -0.31764707, 0.4694394), (0.12544563, 0.1529412, 0.10894786), (0.42793393, 0.1529412, 0.4694394), (0.39581424, 0.1529412, -0.11791837), (0.6983025, 0.1529412, 0.24257316), (0.39581424, -0.31764707, -0.11791837), (0.6983025, -0.31764707, 0.24257316)]
+        texCoord2f[] primvars:st = [(0.33, 0), (0.66333336, 0), (0.33, 0.25), (0.66333336, 0.25), (0.33, 0.5), (0.66333336, 0.5), (0.33, 0.75), (0.66333336, 0.75), (0.33, 1), (0.66333336, 1), (1, 0), (1, 0.25), (0, 0), (0, 0.25)] (
+            customData = {
+                dictionary Maya = {
+                    token name = "map1"
+                }
+            }
+            interpolation = "faceVarying"
+        )
+        int[] primvars:st:indices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 9, 8, 1, 10, 11, 3, 12, 0, 2, 13]
+        float3 xformOp:rotateXYZ = (0, 50, 0)
+        float3 xformOp:scale = (1.7, 1.7, 1.7)
+        double3 xformOp:translate = (1.1284538470324179e-8, -8.344650304081824e-9, 3.299999985507543)
+        float3 xformOp:translate:pivot = (0.3, -0.2, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        def GeomSubset "back"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [2]
+        }
+
+        def GeomSubset "bottom"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [3]
+        }
+
+        def GeomSubset "front"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [0]
+        }
+
+        def GeomSubset "left"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [5]
+        }
+
+        def GeomSubset "right"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [4]
+        }
+
+        def GeomSubset "top"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [1]
+        }
+    }
+
+    def Mesh "nose" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform bool doubleSided = 1
+        float3[] extent = [(0.08885378, -0.18496163, 0.08823529), (0.6115374, 0.19709317, 0.32352942)]
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 1, 0, 1, 7, 5, 3, 6, 0, 2, 4]
+        rel material:binding = </grp/mtl/initialShadingGroup>
+        point3f[] points = [(0.08885378, 0.036142517, 0.32352942), (0.1693291, -0.18496163, 0.32352942), (0.53106207, 0.19709317, 0.32352942), (0.6115374, -0.02401097, 0.32352942), (0.53106207, 0.19709317, 0.08823529), (0.6115374, -0.02401097, 0.08823529), (0.08885378, 0.036142517, 0.08823529), (0.1693291, -0.18496163, 0.08823529)]
+        texCoord2f[] primvars:st = [(0.33, 0), (0.66333336, 0), (0.33, 0.25), (0.66333336, 0.25), (0.33, 0.5), (0.66333336, 0.5), (0.33, 0.75), (0.66333336, 0.75), (0.33, 1), (0.66333336, 1), (1, 0), (1, 0.25), (0, 0), (0, 0.25)] (
+            customData = {
+                dictionary Maya = {
+                    token name = "map1"
+                }
+            }
+            interpolation = "faceVarying"
+        )
+        int[] primvars:st:indices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 9, 8, 1, 10, 11, 3, 12, 0, 2, 13]
+        float3 xformOp:rotateXYZ = (0, 0, 70)
+        float3 xformOp:scale = (1.7, 1.7, 1.7)
+        double3 xformOp:translate = (-9.513935805838258e-9, -0.9000000137756576, 1.9999999955296517)
+        float3 xformOp:translate:pivot = (0.3, -0.2, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        def GeomSubset "back"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [2]
+        }
+
+        def GeomSubset "bottom"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [3]
+        }
+
+        def GeomSubset "front"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [0]
+        }
+
+        def GeomSubset "left"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [5]
+        }
+
+        def GeomSubset "right"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [4]
+        }
+
+        def GeomSubset "top"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [1]
+        }
+    }
+
+    def Mesh "arm" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        uniform bool doubleSided = 1
+        float3[] extent = [(-0.22941181, -0.6117647, 0.2647059), (0.47647062, -0.37647057, 0.5)]
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 1, 0, 1, 7, 5, 3, 6, 0, 2, 4]
+        rel material:binding = </grp/mtl/initialShadingGroup>
+        point3f[] points = [(-0.22941181, -0.37647057, 0.5), (0.47647062, -0.37647057, 0.5), (-0.22941181, -0.37647057, 0.2647059), (0.47647062, -0.37647057, 0.2647059), (-0.22941181, -0.6117647, 0.2647059), (0.47647062, -0.6117647, 0.2647059), (-0.22941181, -0.6117647, 0.5), (0.47647062, -0.6117647, 0.5)]
+        texCoord2f[] primvars:st = [(0.33, 0), (0.66333336, 0), (0.33, 0.25), (0.66333336, 0.25), (0.33, 0.5), (0.66333336, 0.5), (0.33, 0.75), (0.66333336, 0.75), (0.33, 1), (0.66333336, 1), (1, 0), (1, 0.25), (0, 0), (0, 0.25)] (
+            customData = {
+                dictionary Maya = {
+                    token name = "map1"
+                }
+            }
+            interpolation = "faceVarying"
+        )
+        int[] primvars:st:indices = [0, 1, 3, 2, 2, 3, 5, 4, 4, 5, 7, 6, 6, 7, 9, 8, 1, 10, 11, 3, 12, 0, 2, 13]
+        float3 xformOp:rotateXYZ = (90, 0, 0)
+        float3 xformOp:scale = (1.7, 1.7, 1.7)
+        double3 xformOp:translate = (1.6000000125169755, 1.1920929021691506e-8, 2.2000000005960465)
+        float3 xformOp:translate:pivot = (0.3, -0.2, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        def GeomSubset "back"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [2]
+        }
+
+        def GeomSubset "bottom"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [3]
+        }
+
+        def GeomSubset "front"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [0]
+        }
+
+        def GeomSubset "left"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [5]
+        }
+
+        def GeomSubset "right"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [4]
+        }
+
+        def GeomSubset "top"
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "componentTag"
+            int[] indices = [1]
+        }
+    }
+
+    def Scope "mtl"
+    {
+        def Material "initialShadingGroup"
+        {
+        }
+    }
+}
+
