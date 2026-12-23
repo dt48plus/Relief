@@ -8,7 +8,7 @@ The object of the 3D view is the shader ball of MaterialX, https://github.com/Ac
 
 ## Photos
 
-The photos in `tests/real`, and the pictures and maps of `docs` made from them, come from three scenes of Poly Haven, CC0. By Greg Zaal, backplates by Rico Cilliers. They are not in the program.
+The photos in `tests/real` come from three scenes of Poly Haven, CC0, by Greg Zaal, backplates by Rico Cilliers. The pictures and maps of `docs` were made from them with Relief. The photos are not in the program.
 
 - Red Wall, https://polyhaven.com/a/red_wall
 - Roofless Ruins, https://polyhaven.com/a/roofless_ruins
