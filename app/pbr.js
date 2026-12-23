@@ -632,8 +632,9 @@ void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(
     },
     draw(jobs) {                                                 // side by side on one canvas that only grows: a canvas that changes size for every picture costs more than the pictures
       let x = 0, y = 0, row = 0; const box = jobs.map(j => [Math.round(j.W * j.fine), Math.round(j.H * j.fine)]), W = Math.max(cv.width, ...box.map(b => b[0])), at = box.map(([w, h]) => { if (x + w > W) { x = 0; y += row; row = 0; } const p = [x, y, w, h]; x += w; row = Math.max(row, h); return p; });
-      for (const [f, big] of [[view, true], [any, false]]) for (const j of jobs) if (j.W > 400 === big) for (const c of j.cells) f(mat(c.mat)); if (cv.width < W) cv.width = W; if (cv.height < y + row) cv.height = y + row; const H = cv.height;
-      jobs.forEach((j, i) => (j.kind === 'stage' ? stage : paint)(j, at[i])); rest(); return { sheet: cv.transferToImageBitmap(), at: at.map(([x, y, w, h]) => [x, H - y - h, w, h]) };
+      for (const [f, big] of [[view, true], [any, false]]) for (const j of jobs) if (j.W > 400 === big) for (const c of j.cells) f(mat(c.mat)); const was = [cv.width, cv.height]; if (cv.width < W) cv.width = W; if (cv.height < y + row) cv.height = y + row; const H = cv.height;
+      jobs.forEach((j, i) => (j.kind === 'stage' ? stage : paint)(j, at[i])); rest(); const sheet = cv.transferToImageBitmap(); if (jobs[0].once) { if (cv.width > was[0]) cv.width = was[0]; if (cv.height > was[1]) cv.height = was[1]; }      // a large picture must not slow the 3D view down for the rest of the day
+      return { sheet, at: at.map(([x, y, w, h]) => [x, H - y - h, w, h]) };
     },
     pick(job, at) { job.cells.forEach(c => view(mat(c.mat))); return stage(job, [0, 0, Math.round(job.W * job.fine), Math.round(job.H * job.fine)], at); },
     read(look, pin, per, show) {                                 // what the six images say at one spot, and how much of every value one of them holds. per: images per screen pixel, as they are shown
@@ -701,7 +702,7 @@ void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(
     async samples(tell, order = names) { for (const n of order) if (!known[n]) { await this.sample(n); tell(); } },      // the others, one after the other
     add: (id, name, made, set, size, tell) => call('add', [id, made, size], tell, CUT.hand(made)).then(v => { SURF.push({ id, name, d: '', x: 0, y: 0, set: { big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0, ...set } }); learn(id)(v); }),      // a material cut from a photo joins the others
     forget(live) { const gone = Object.keys(known).filter(n => n[0] !== '~' && !names.includes(n) && !live.includes(n)); for (const n of gone) { delete known[n]; delete ink[n]; const i = SURF.findIndex(s => s.id === n); if (i >= 0) SURF.splice(i, 1); } if (gone.length) send('drop', [gone]); },
-    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, cells }]]),      // for the disk
+    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, once: 1, cells }]]),      // for the disk
     grow: (id, size, tell) => call('grow', [id, size], tell).then(learn(id)), show: (id, size) => call('show', [id, size]).then(learn(id)), weigh: (id, q, size) => call('weigh', [id, q, size]),
     stage: (c, cells) => want(c, 'stage', cells), paint: (c, cells) => want(c, 'paint', cells), pick(c, cells, at) { const j = up && box(c, 'stage', cells); return j ? call('pick', [j, at]) : Promise.resolve(null); },
     read: (...args) => new Promise(ok => { asked = { args, ok }; if (!busy) { busy = true; queueMicrotask(flush); } }),      // answered after the pictures of the same turn; only the newest question counts

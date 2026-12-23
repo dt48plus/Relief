@@ -8,11 +8,11 @@ Open a photo or drop one. Its light and color settings are on the left. A click 
 
 ## Material
 
-The 3D view, the maps in a row under it, and the settings of the map you click. The eye on a map shows it on the object. Raise, Lower and Flatten paint the height by hand.
+The 3D view, the maps in a row under it, and the settings of the map you click. The eye on a map shows it on the object, and stays there until you put it on another one. Raise, Lower and Flatten paint the height by hand.
 
 ## 3D view
 
-The same object alone, in six lights or in one of yours.
+The same object alone, in six lights or in one of yours. The camera button saves a picture of the view, 3840 pixels wide, in `Documents\Relief\Screenshots` and opens that folder.
 
 ## Library
 

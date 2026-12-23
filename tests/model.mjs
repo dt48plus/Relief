@@ -10,7 +10,8 @@ const amt = await st(() => app.state.amt); await p.keyboard.press('Control+z'); 
 await p.go('Save'); await p.waitForTimeout(150); await p.getByRole('dialog').getByRole('textbox').fill('Read again'); await p.keyboard.press('Enter'); await p.still(400); await p.quiet(); const file = home + '/Library/Read again/'; ok('the reading is saved with it', JSON.parse(fs.readFileSync(file + 'material.json')).more.read === seen[3] && fs.statSync(file + 'preview.png').size > 5000);
 
 // ---- The eye on the images
-await p.getByLabel(/^See Height on/).click(); await p.still(300); ok('the eye shows the height on the object', await st(() => app.state.see) === 2); await p.shot('m_height'); await p.getByLabel(/^See Material on/).click(); await p.still(200);
+await p.getByLabel(/^See Height on/).click(); await p.still(300); ok('the eye shows the height on the object', await st(() => app.state.see) === 2); await p.shot('m_height');
+const eye = () => st(() => app.state.see + ' ' + app.state.show); await p.getByLabel(/^Settings of Color/).click(); const a1 = await eye(); await p.keyboard.press('5'); const a2 = await eye(); await p.go('3D view'); await p.still(300); const a3 = await st(() => app.state.see); await p.go('Material'); await p.still(200); ok('a click on another image, a number key and the 3D view leave the eye where it is: ' + [a1, a2, a3], a1 === '2 1' && a2 === '2 4' && a3 === 2 && await st(() => app.state.see) === 2); await p.getByLabel(/^See Material on/).click(); await p.still(200);
 
 // ---- A model: a box with a nail that hangs below it. The box stands on the floor, the nail goes in
 const box = (x, y, z, X, Y, Z, n) => [[x, y, z], [X, y, z], [X, y, Z], [x, y, Z], [x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]].map(v => 'v ' + v.join(' ')).join('\n') + '\n' + ['1 2 3 4', '8 7 6 5', '1 5 6 2', '2 6 7 3', '3 7 8 4', '4 8 5 1'].map(f => 'f ' + f.split(' ').map(i => +i + n).join(' ')).join('\n') + '\n';

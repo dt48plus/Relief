@@ -5,6 +5,7 @@
 //   preview.png     the ball on its card
 //   1K, 2K, ...     exported images. They belong to the user: nothing here ever touches them
 //   now.json        only in the draft "~now": what was on the screen, for the day the window dies
+// Beside them the folder Screenshots, with pictures of the 3D view.
 // A material that is not saved yet has the same files in a folder of its own, away from the library. Its name starts with "~".
 use serde_json::{json, Value};
 use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
@@ -80,6 +81,9 @@ impl Store {
         let mut p = if name.is_empty() { self.root.clone() } else { self.home(name)? }; if !folder.is_empty() { p = p.join(plain(folder)?); } while !p.is_dir() { if !p.pop() { return Err("This folder is gone".into()); } } shell(p.as_os_str()); Ok(String::new())
     }
 
+    /// A picture of the 3D view, in one folder for all of them. Explorer opens there with the picture selected.
+    pub fn screen(&self, file: &str, body: &[u8]) -> Result<String, String> { let p = self.root.join("Screenshots").join(plain(file)?); put(&p, body)?; if !point(&p) { shell(p.parent().unwrap_or(&self.root).as_os_str()); } Ok(String::new()) }
+
     /// Where an exported image goes: in the folder of its material.
     pub fn target(&self, name: &str, folder: &str, file: &str) -> Result<PathBuf, String> {
         let base = self.home(name)?;
@@ -114,6 +118,10 @@ fn photo(f: &str) -> bool { f.starts_with("photo-") && f.ends_with(".png") && pl
 fn ours(f: &str) -> Result<&str, String> { if OURS.contains(&f) || photo(f) { Ok(f) } else { Err("not one of our files".into()) } }
 fn wide(s: &std::ffi::OsStr) -> Vec<u16> { use std::os::windows::ffi::OsStrExt; s.encode_wide().chain([0]).collect() }
 fn shell(what: &std::ffi::OsStr) { let (w, o) = (wide(what), wide("open".as_ref())); unsafe { ShellExecuteW(std::ptr::null_mut(), o.as_ptr(), w.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL); } }
+fn point(file: &Path) -> bool {
+    use windows::{core::HSTRING, Win32::{System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_APARTMENTTHREADED}, UI::Shell::{SHOpenFolderAndSelectItems, SHParseDisplayName}}};
+    unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let mut id = std::ptr::null_mut(); if SHParseDisplayName(&HSTRING::from(file.as_os_str()), None, &mut id, 0, None).is_err() { return false; } let r = SHOpenFolderAndSelectItems(id, None, 0); CoTaskMemFree(Some(id as _)); r.is_ok() }
+}
 pub fn browse(url: &str) { shell(url.as_ref()); }
 pub fn tell(why: &str) { let (t, n) = (wide(why.as_ref()), wide("Relief".as_ref())); unsafe { MessageBoxW(std::ptr::null_mut(), t.as_ptr(), n.as_ptr(), MB_ICONERROR | MB_SETFOREGROUND); } }
 

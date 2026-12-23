@@ -40,7 +40,7 @@ pbr = put((M / 'pbr.js').read_text('utf8'),
     ("const files = Promise.all([color, data].map(file)).then(f => CUT.run('deal', f)), ball", "const files = Promise.resolve(), ball"),
     ("ready = n => CUT.run('sample', [names.indexOf(n)])", "ready = () => CUT.run('plain', [])"),
     ("joints: id => id === 'slate'", "joints: () => false"),
-    ("    grow: (id, size, tell) => call('grow'", """    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, cells }]]),      // for the disk
+    ("    grow: (id, size, tell) => call('grow'", """    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, once: 1, cells }]]),      // for the disk
     grow: (id, size, tell) => call('grow'"""))
 a = pbr.index('  const SURF = ['); b = pbr.index('\n', pbr.index('  ].map(([id, name, poly', a)); pbr = pbr[:a] + "  const SURF = [{ id: 'slate', name: 'Clay', d: '', x: 0, y: 0, set: { amt: 0, big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0 } }];" + pbr[b:]      # no sample photo, no samples
 pbr = put(pbr, ('  // The 12 surfaces of the sample photo (1600 x 900): name, outlines, where its pin sits, starting settings.\n', ''))

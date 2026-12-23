@@ -8,7 +8,7 @@ class Relief extends Component {
     super.more(); this.ROOT = 'Documents\\Relief'; this.src = {}; this.disk = new Map(); this.late = new Map(); this.queue = Promise.resolve(); Object.assign(this.state, { lib: [], open: 0, pickd: 0, env: 'studio' });
     const first = PBR.sample; PBR.sample = m => this.src[m] ? this.fetch(m) : first(m);
     const show = path => { const [name, folder] = path.slice(this.ROOT.length + 1).split('\\'); this.queue = this.queue.then(() => api('reveal', { name: name || '', folder: folder && !/\./.test(folder) ? folder : '' })).catch(e => this.say(e.message)); };
-    Object.assign(this.go, { folder: () => show(this.home()), shelf: () => show(this.ROOT), menuOpen: () => { const m = this.state.menu; this.setState({ menu: null }); if (m) show(m.path); } });
+    Object.assign(this.go, { shoot: () => this.snapshot(), folder: () => show(this.home()), shelf: () => show(this.ROOT), menuOpen: () => { const m = this.state.menu; this.setState({ menu: null }); if (m) show(m.path); } });
   }
   sky() { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 0, 32); [[0, '#cfd6dd'], [.5, '#a9adb0'], [1, '#4c4a48']].forEach(s => l.addColorStop(...s)); g.fillStyle = l; g.fillRect(0, 0, 64, 32); return c; }      // the light of "Photo" before there is one
   file(l) { return l.saved ? l.name : '~' + (l.key = l.key || Date.now().toString(36) + '-' + l.id); }      // a changed copy comes without a key
@@ -39,6 +39,16 @@ class Relief extends Component {
   async pixels(name, args, bytes) {
     const m = await (this.shared = this.shared || new Promise((ok, no) => { chrome.webview.addEventListener('sharedbufferreceived', e => { const all = e.getBuffer(), place = all.byteLength / 4; ok({ all, place, free: [0, 1, 2, 3], line: [] }); }, { once: true }); api('room').catch(e => { this.shared = null; no(e); }); })), k = m.free.length ? m.free.pop() : await new Promise(ok => m.line.push(ok)), at = k * m.place;
     try { if (bytes.length > m.place) throw Error('too many pixels at once'); new Uint8Array(m.all, at, bytes.length).set(bytes); return await (await api(name, { ...args, at, bytes: bytes.length })).text(); } finally { const next = m.line.shift(); next ? next(k) : m.free.push(k); }
+  }
+
+  // ---- A picture of the 3D view, 3840 pixels on its long side, without the panels: the object stands in the middle
+  async snapshot() {
+    if (this.taking || !this.ready) return; this.taking = true; const { all } = this.state, b = this.el.board, v = all ? b : this.el.view, k = 3840 / Math.max(v.clientWidth, v.clientHeight), W = Math.round(v.clientWidth * k), H = Math.round(v.clientHeight * k), l = this.item(), t = new Date(), two = n => String(n).padStart(2, '0');
+    const file = `${(l && this.safe(l.name)) || 'Relief'} ${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}.${two(t.getMinutes())}.${two(t.getSeconds())}.png`;
+    try {
+      const { sheet, at: [[x, y]] } = await PBR.snap(this.sights().map(c => all ? { ...c, x: (c.x - b.offsetLeft) * k, y: (c.y - b.offsetTop) * k, w: c.w * k, h: c.h * k } : { ...c, up: 0, fast: false }), W, H, 'stage'), c = new OffscreenCanvas(W, H); c.getContext('2d').drawImage(sheet, x, y, W, H, 0, 0, W, H); sheet.close();
+      await api('screen', { file }, await c.convertToBlob()); this.say('Picture saved in the folder Screenshots');
+    } catch (e) { this.say('No picture: ' + e.message); } this.taking = false;
   }
 
   // ---- One material and its photo
