@@ -44,7 +44,7 @@ Click any picture of this page for its large version. More in [docs/previews](do
 
 New in 1.1.0. A photo shows a surface on one day. MatSynth adds the years: moss in the damp hollows, dust where nothing washes it away, edges worn light, dark streaks below the joints. It reads the relief of your own material to know where each one belongs, so a brick wall gets moss in its joints and a rock in its cracks. Color, height, normal, roughness and metal change together, the tile still repeats without a seam, and every size and export has it.
 
-It is a box at the top right of the Material screen, ticked for every new material. Advanced opens its four sliders, Moss, Dust, Worn edges and Streaks, and lays the patches elsewhere. It works on any surface; where it starts depends on what the surface is, and wood, plants, metal, paint and fabric start without moss. Untick it and you have the material of the photo alone again. The maps further up on this page were made without it.
+It is a box at the top right of the Material screen, ticked for every new material. Advanced opens its four sliders, Moss, Dust, Worn edges and Streaks, and lays the patches elsewhere. It works on any surface; where it starts depends on what the surface is, and wood, plants, metal, paint and fabric start without moss. Untick it and you have the material of the photo alone again. The first picture of this page has it; the maps and the examples under that one were made without it.
 
 ## Use
 
