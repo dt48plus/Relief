@@ -18,6 +18,19 @@ The same object alone, in six lights or in one of yours. The camera button saves
 
 Everything you saved.
 
+## MatSynth
+
+The box at the top right of the Material screen puts years outside on the material. It is ticked for every new material. A material made with an older version opens without it and looks as it did; tick the box to try it.
+
+Press Advanced for its sliders:
+
+- *Moss* grows in hollows and joints, where water stays. It fills the small relief and stands on it in cushions.
+- *Dust* lies in hollows and as a thin film, and makes the surface matte. Its color is half earth, half the color of the surface.
+- *Worn edges* makes what sticks out lighter and smoother.
+- *Streaks* are the dark runs that water leaves below hollows and joints. They run down the picture: leave them at 0 for a floor.
+
+Relief chooses the first values from what the surface looks like: stone gets all four, ground no streaks, wood, metal and paint no moss, fabric a little dust and wear, plants only a little dust. "Another one" beside Pattern puts the patches somewhere else. The color settings work on top of it, and Regenerate keeps it as it is. A surface that is nearly flat gets little of it, because there are few hollows to follow.
+
 ## Resolution
 
 1K is made first. 2K, 4K and 8K are made when you ask for them, and stay ready.

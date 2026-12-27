@@ -9,7 +9,7 @@ precision highp float; precision highp int;
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
   const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D tC, tH, tW, tE, tV;
+uniform sampler2D tC, tH, tW, tE, tV; uniform sampler2D tN; uniform vec4 uWe, uWs; uniform vec3 uSd; 
 uniform vec4 uV; uniform vec3 uB; uniform vec2 uL, uOff;
 uniform int uMode, uShow; uniform float uAmt, uJ, uRough, uMean, uWet, uMetal, uRep, uZoom, uAo; uniform vec4 uHt, uNm, uMt, uCc[5]; uniform float uVar, uAoR;
 out vec4 o;
@@ -23,7 +23,22 @@ float comb(vec4 t, float e){
 vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, 1e-6), vec3(1./2.4))-.055, step(.0031308, c)); }
 #define TN float(textureSize(tH, 0).x)
 vec4 T4(vec2 u, float l){ vec4 w = textureLod(tW, u, max(l-log2(TN/512.), 0.)); w.r = w.g+textureLod(tH, u, l).r; return w; }      // tH: height minus its wide shapes; tW: height, wide shapes, widest shapes, joints; tV: the same in 32 bits, for slopes
-float H(vec2 u, float l){ return comb(T4(u, l), textureLod(tE, u, 0.).r); }
+// MatSynth: what years outside leave on a surface, worked out from its own shape. uWe: moss, dust, worn edges, streaks; uSd: how strong its fine, medium and wide shapes are; uWs: where the pattern starts, the middle of the wide shapes
+#define AGED (uWe.x+uWe.y+uWe.z+uWe.w > 0.)
+vec4 nz(vec2 u, float l){ return textureLod(tN, u+uWs.xy, l-log2(TN/1024.)); }
+vec4 tuft(vec2 u, vec4 n, float l){ n.g = n.g*.74+.26*textureLod(tN, u*5., l-log2(TN/1024.)+2.32).g; return n; }      // the leaves on the cushions
+float low(vec4 t){ vec3 s = vec3(t.r-t.g, t.g-t.b, t.b-uWs.z)/uSd*(uHt.x*2.-1.); return .4*s.x+.8*s.y+.35*s.z+2.*t.a; }      // how much a place lies in a hollow: about -2 to 2, joints more
+vec4 age(vec4 t, vec4 n, float e){                            // how much of it is moss, dust, worn; how deep the moss is
+  float c = low(t)-4.*e, p = (n.r-.5)*5., g = n.b-.5, f = ((t.r-t.g)/uSd.x*.7+(t.g-t.b)/uSd.y*.7)*(1.-2.*uHt.x)-2.*t.a;
+  float w = smoothstep(0., 1.3, f+g*1.4-mix(2.4, .1, uWe.z))*min(uWe.z*2., 1.);
+  float o = smoothstep(0., .04, uWe.x)*(1.-.8*w), v = (c+p)*.72+(n.g-.45)*1.3-mix(2.5, -1.9, uWe.x), m = smoothstep(-.22, .3, v)*o;
+  float d = smoothstep(-.9, 1.1, c*.8+p*.45+g*1.6-mix(1.9, -1.1, uWe.y))*mix(.45, .95, uWe.y)*smoothstep(0., .04, uWe.y)*(1.-w)*(1.-m);
+  return vec4(m, d, w, smoothstep(-.1, 1.5, v)*o);
+}
+float laid(vec4 t, float h, vec4 n, float e){                 // moss and dust fill the fine relief, moss stands on it in small cushions
+  vec4 m = age(t, n, e); float k = min(.0034/max(uAmt, .004), .11); h = mix(h, comb(vec4(t.g, t.gba), e), min(.8*m.x+.5*m.y+.35*m.z, .9)); return min(h+k*(m.w*.8+m.x*n.g*.55+.15*m.y), 1.);
+}
+float H(vec2 u, float l){ vec4 t = T4(u, l); float e = textureLod(tE, u, 0.).r, h = comb(t, e); return AGED ? laid(t, h, nz(u, l), e) : h; }
 vec4 cub(sampler2D t, vec2 u, float n){                       // B-spline filter: no facets when the texture is magnified
   vec2 s = u*n-.5, f = fract(s), i = s-f, g = 1.-f;
   vec2 w0 = g*g*g/6., w1 = (4.-6.*f*f+3.*f*f*f)/6., w3 = f*f*f/6., w2 = 1.-w0-w1-w3, a = w0+w1, b = w2+w3;
@@ -31,7 +46,21 @@ vec4 cub(sampler2D t, vec2 u, float n){                       // B-spline filter
   return a.y*(a.x*textureLod(t, p, 0.)+b.x*textureLod(t, vec2(q.x, p.y), 0.))+b.y*(a.x*textureLod(t, vec2(p.x, q.y), 0.)+b.x*textureLod(t, q, 0.));
 }
 float HS(vec2 u, float l){
-  vec4 w = l-log2(TN/512.) > .4 ? textureLod(tW, u, l-log2(TN/512.)) : cub(tV, u, 512.); w.r = w.g+(l > .4 ? textureLod(tH, u, l).r : cub(tH, u, TN).r); return comb(w, cub(tE, u, 256.).r);
+  vec4 w = l-log2(TN/512.) > .4 ? textureLod(tW, u, l-log2(TN/512.)) : cub(tV, u, 512.); w.r = w.g+(l > .4 ? textureLod(tH, u, l).r : cub(tH, u, TN).r); float e = cub(tE, u, 256.).r, h = comb(w, e); return AGED ? laid(w, h, tuft(u, l > .4 || TN < 1500. ? nz(u, l) : cub(tN, u+uWs.xy, 1024.), l), e) : h;
+}
+float runs(vec2 u, float l, vec4 n){                          // water comes out of hollows and joints and leaves a dark film below them
+  if (uWe.w <= 0.) return 0.; float s = 0.; for (int k = 1; k <= 7; k++){ float d = float(k*k)*.0065; vec4 t = textureLod(tW, u+vec2((n.r-.5)*.04, d), max(l-log2(TN/512.), 1.5)); s += max(low(t)-.35, 0.)*exp(-d*5.); }
+  return smoothstep(.5, 3.6, s*mix(.1, 2., smoothstep(.32, .7, n.a)))*uWe.w;
+}
+vec3 aged(vec3 c, vec4 m, float w, vec4 n, vec2 u, float lod, inout float r){      // color and roughness, before the color settings: those go over all of it
+  const vec3 Y = vec3(.2126, .7152, .0722); vec3 a = textureLod(tC, u, 99.).rgb;
+  c = mix(c, mix(c, vec3(dot(c, Y)), .25)*1.45+.012, m.z); r = mix(r, r*.86, m.z);
+  c *= mix(vec3(1.), vec3(.40, .385, .36), w); r = mix(r, r*.9, w);
+  c = mix(c, mix(vec3(.205, .168, .125), a, .45)*(.8+.4*n.b), m.y*.85); r = mix(r, .9, m.y*.8);
+  c *= 1.-.3*smoothstep(0., .5, m.x)*(1.-m.x);                 // damp stone around the moss
+  float l = clamp(dot(c, Y)/max(dot(a, Y), .01), .3, 1.6); vec4 f = textureLod(tN, u*5., lod-log2(TN/1024.)+2.32);
+  float s = n.g*.75+(n.r-.5)*.5+(n.b-.5)*.25+(f.g-.68)*.65+(f.b-.5)*.45; vec3 g = mix(vec3(.024, .038, .011), vec3(.088, .110, .031), smoothstep(.05, 1.1, s)); g = mix(g, vec3(.125, .118, .044), smoothstep(.75, 1.2, s)*.55)*mix(1., l, .3);      // dark between the cushions and the leaves, light and a little dry on their tips
+  c = mix(c, g, m.x); r = mix(r, .97-.12*n.g, m.x); return c;
 }
 float soft(){ return log2(1.+(exp2(uNm.y)-1.)*TN/1024.); }
 vec2 dH(vec2 u, float l){ float e = (l > .4 ? exp2(l)*1.1 : .5)/TN; return vec2(HS(u+vec2(e, 0), l)-HS(u-vec2(e, 0), l), HS(u+vec2(0, e), l)-HS(u-vec2(0, e), l))/(2.*e); }      // the first level holds a spline: read half a pixel to each side, its slope loses next to nothing
@@ -57,8 +86,8 @@ vec3 shade(vec2 uv, vec3 G, vec3 V, vec3 T, vec3 B, vec3 up, vec3 L, float lod){
   hx *= 1.-w*.97; hy *= 1.-w*.97;
   vec3 n = normalize(G-uAmt*(hx*T+hy*B));
   vec4 c = textureLod(tC, uv, lod); float j = T4(uv, lod).a;
-  c.rgb = grade(c.rgb, uv); float m = metal(c.rgb, h);
-  float r = clamp(uRough+(mix(c.a, .8, j*max(uJ, 0.))-uMean)*uVar, .06, 1.); vec3 a = c.rgb;
+  float r = clamp(uRough+(mix(c.a, .8, j*max(uJ, 0.))-uMean)*uVar, .06, 1.), bare = 1.; if (AGED){ vec4 q = tuft(uv, nz(uv, lod), lod), g = age(T4(uv, lod), q, textureLod(tE, uv, 0.).r); c.rgb = aged(c.rgb, g, runs(uv, lod, q), q, uv, lod, r); bare = (1.-g.x)*(1.-g.y); }
+  c.rgb = grade(c.rgb, uv); float m = metal(c.rgb, h)*bare; vec3 a = c.rgb;
   a *= mix(1., .62, clamp(uWet*1.6, 0., 1.)*(1.-m)); r = mix(r*(1.-.45*uWet), .055, w); a = mix(a, a*.62, w);
   float ao = 1.-uAo*(1.-ha(uv, h));
   if (uShow == 6) return vec3(ao); if (uShow == 1) return srgb(a); if (uShow == 2) return vec3(uWet > .001 ? max(h, lv) : h); if (uShow == 3) return normalize(vec3(-uAmt*hx, -uAmt*hy*uNm.z, 1.))*.5+.5; if (uShow == 4) return vec3(r); if (uShow == 5) return vec3(m);
@@ -88,7 +117,7 @@ void main(){                                                  // a ball, or the 
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); post({ lost: true }); });      // a driver that starts again, sleep, another program that hangs the card
     cv.addEventListener('webglcontextrestored', async () => {      // every pack and every stroke is still in this thread: the card's side is built again from them
       for (const o of [kiln, lit, forms]) for (const k in o) delete o[k]; hot.length = sheets.length = 0; begun.clear(); S3 = photo = dark = pick = ask = null;
-      wake(); await built(); ({ p: prog, u: U } = link(VS, FS)); heat('make', [gl.SRGB8_ALPHA8, gl.R16F]); heat('knot', [gl.R16F]); for (const m of Object.values(M)) { m.kit = null; m.sizes = {}; dress(m); } if (sight) scene(sight); post({ lost: false, v: facts() });
+      wake(); await built(); ({ p: prog, u: U } = link(VS, FS)); pattern(); heat('make', [gl.SRGB8_ALPHA8, gl.R16F]); heat('knot', [gl.R16F]); for (const m of Object.values(M)) { m.kit = null; m.sizes = {}; dress(m); } if (sight) scene(sight); post({ lost: false, v: facts() });
     });
   }
   let sight = null;                                              // the photo around the object, kept for that day
@@ -297,7 +326,7 @@ void main(){                                                  // what the networ
   function again(m, change, back, tell) {                        // its maps made anew. The old ones stay until the new ones are there
     return turn = turn.catch(() => {}).then(async () => { change(); let v; try { const g = bake(m, m.n); for (let r; ;) { r = g.next(); if (r.done) { v = r.value; break; } tell(r.value); await calm(); } } catch (e) { back(); throw e; } const old = Object.values(m.sizes).flatMap(s => Object.values(s)); m.sizes = { [m.n]: v }; m.made = new Set([m.n]); free(old); });
   }
-  const ground = p => tex(9, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, p.low, false), cloth = m => { m.W = tex(6, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, m.data, true); m.V = fine32 && tex(12, gl.RGBA32F, 512, gl.RGBA, gl.FLOAT, m.data, false); };
+  const ground = p => tex(9, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, p.low, false), cloth = m => { m.sd = spread(m.data); m.W = tex(6, gl.RGBA16F, 512, gl.RGBA, gl.FLOAT, m.data, true); m.V = fine32 && tex(12, gl.RGBA32F, 512, gl.RGBA, gl.FLOAT, m.data, false); };
   const dress = m => { cloth(m); m.E = tex(2, fine32 ? gl.R32F : gl.R16F, E, gl.RED, gl.FLOAT, m.ed, true); };
   const any = m => m.sizes[m.n] || Object.values(m.sizes)[0] || (m.sizes[1024] = now(bake(m, 1024)));      // for a small picture: the size that is there
   function view(m) { if (!m.sizes[m.n]) { m.sizes[m.n] = now(bake(m, m.n)); m.made.add(m.n); } return m.sizes[m.n]; }
@@ -308,13 +337,16 @@ void main(){                                                  // what the networ
     return turn = turn.catch(() => {}).then(async () => { if (m.sizes[size]) return; const g = bake(m, size); for (let r; ;) { r = g.next(); if (r.done) { m.sizes[size] = r.value; m.made.add(size); return; } tell(r.value); await calm(); } });
   }
   const mat = name => M[name];
-  const D = { ht: [0, 0, 1, 0], nm: [1, 0, 1, 0], mt: [0, .5, .1], cc: [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0], vary: .9, aor: 4.6, ao: 1, mode: 0, amt: .06, big: 1, mid: 1, fine: 1, joint: 1, rough: null, wet: 0, metal: 0, rep: 1.7, light: [-.5, .5], off: [.5, .5], zoom: .94 };
+  const D = { we: [0, 0, 0, 0], ws: [0, 0], ht: [0, 0, 1, 0], nm: [1, 0, 1, 0], mt: [0, .5, .1], cc: [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0], vary: .9, aor: 4.6, ao: 1, mode: 0, amt: .06, big: 1, mid: 1, fine: 1, joint: 1, rough: null, wet: 0, metal: 0, rep: 1.7, light: [-.5, .5], off: [.5, .5], zoom: .94 };
   const wrap = x => x - Math.floor(x);
   function reader(m, p) {                                      // the height, one point at a time: the same sum as comb
     const q = { ...D, ...p }, k = Math.max(q.ht[2] - q.ht[1], .05), bil = (a, n, st, o, u, v) => { const x = wrap(u) * n - .5, y = wrap(v) * n - .5, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, i0 = (i + n) % n, i1 = (i + 1) % n, j0 = (j + n) % n * n, j1 = (j + 1) % n * n; return (a[(j0 + i0) * st + o] * (1 - f) + a[(j0 + i1) * st + o] * f) * (1 - g) + (a[(j1 + i0) * st + o] * (1 - f) + a[(j1 + i1) * st + o] * f) * g; };
     return (u, v) => { const t = o => bil(m.data, m.dn, 4, o, u, v), b = t(1), c = t(2), j = t(3); let h = .55 + q.big * (c - .55) + q.mid * (b - c) + q.fine * (t(0) - b);
       h = q.joint >= 0 ? h * (1 - q.joint) + q.joint * ((.38 + .62 * h) * (1 - j) + j * (.12 + .12 * h)) : h - q.joint * j * .4; h = (h - q.ht[1]) / k; if (q.ht[0]) h = 1 - h; return Math.max(0, Math.min(1, h + bil(m.ed, E, 1, 0, u, v))); };
   }
+  const pattern = () => { const t = blank(13, gl.RGBA8, 1024), c = link(...KILN().patch); now(draw(1024, 1024, [t], () => gl.useProgram(c.p))); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); };      // stays on place 13, which nothing else uses
+  const years = (u, q, m) => { gl.uniform4f(u.uWe, ...q.we); gl.uniform4f(u.uWs, ...q.ws, m.sd[3], 0); gl.uniform3f(u.uSd, m.sd[0], m.sd[1], m.sd[2]); };
+  const spread = d => { const s = [0, 0, 0, 0, 0, 0], n = d.length / 4; for (let i = 0; i < d.length; i += 4) { const a = d[i] - d[i + 1], b = d[i + 1] - d[i + 2], c = d[i + 2]; s[0] += a * a; s[1] += b * b; s[2] += c * c; s[3] += c; s[4] += a; s[5] += b; } const e = s[3] / n, k = (q, m) => Math.sqrt(Math.max(0, q / n - m * m)); return [Math.max(.02, k(s[0], s[4] / n)), Math.max(.05, k(s[1], s[5] / n)), Math.max(.05, k(s[2], e)), e]; };      // a surface without relief keeps small ones: its noise is no hollow
   const both = (u, q) => { gl.uniform4f(u.uHt, ...q.ht); gl.uniform4f(u.uNm, ...q.nm); gl.uniform4f(u.uMt, q.metal, ...q.mt); gl.uniform4fv(u.uCc || u['uCc[0]'], q.cc); gl.uniform1f(u.uVar, q.vary); gl.uniform1f(u.uAoR, q.aor); };
   // ---- Stage: the material on a 3D object, lit by a full environment. Meshes are displaced, light is prefiltered per roughness.
   const DIR = `const float PI = 3.14159265;
@@ -357,7 +389,7 @@ void main(){
   o = vec4(s/w*k0, 1.);
 }`;
   const VS2 = HEAD + `layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 t; layout(location=3) in vec4 a; layout(location=4) in float ao;
-uniform sampler2D tH, tW, tE; uniform vec3 uB; uniform vec4 uHt; uniform float uJ, uWet, uAmt, uRep, uAsp, uF, uUp; uniform vec3 uCam, uX, uY, uZ; uniform vec4 uT; uniform int uFlat;
+uniform sampler2D tH, tW, tE; uniform sampler2D tN; uniform vec4 uWe, uWs; uniform vec3 uSd; uniform vec3 uB; uniform vec4 uHt; uniform float uJ, uWet, uAmt, uRep, uAsp, uF, uUp; uniform vec3 uCam, uX, uY, uZ; uniform vec4 uT; uniform int uFlat;
 out vec3 iP, vN, vT; out vec2 iU; out float vK, vA;
 /*COMMON*/
 void main(){
@@ -380,7 +412,7 @@ vec3 film(vec3 c){ c *= uEx*.78; c = c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); return
 vec2 brdf(float r, float nv){ vec4 q = r*vec4(-1., -.0275, -.572, .022)+vec4(1., .0425, 1.04, -.04); float a = min(q.x*q.x, exp2(-9.28*nv))*q.x+q.y; return vec2(-1.04, 1.04)*a+q.zw; }
 `;
   const FS2 = HEAD + DIR + `in vec3 iP, vN, vT; in vec2 iU; in float vK, vA; out vec4 o; vec3 vP; vec2 vU; uniform int uFlat; uniform float uRep;
-uniform sampler2D tC, tH, tW, tE, tV; uniform vec3 uB, uCam; uniform int uChrome; uniform float uJ, uRough, uMean, uWet, uMetal, uAmt, uAo, uBw; uniform vec4 uHt, uNm, uMt, uCc[5]; uniform float uVar, uAoR, uFloor; uniform int uShow, uNb, uBand[8], uTwo; uniform vec4 uPin;
+uniform sampler2D tC, tH, tW, tE, tV; uniform sampler2D tN; uniform vec4 uWe, uWs; uniform vec3 uSd; uniform vec3 uB, uCam; uniform int uChrome; uniform float uJ, uRough, uMean, uWet, uMetal, uAmt, uAo, uBw; uniform vec4 uHt, uNm, uMt, uCc[5]; uniform float uVar, uAoR, uFloor; uniform int uShow, uNb, uBand[8], uTwo; uniform vec4 uPin;
 ` + ENVF + `/*COMMON*/
 vec3 ring(vec3 c, float px){                                  // the spot under the pointer: full on its own tile, uPin.w on the repeats
   if (uPin.z <= 0. || vK < .5 || uChrome == 1) return c; vec2 d = vU-uPin.xy; d -= 16.*round(d/16.); float k = length(d) < .5 ? 1. : uPin.w, a = abs(length(fract(d+.5)-.5)-uPin.z)/px;
@@ -401,7 +433,7 @@ void lit(){
   else if (vK > .5){
     float A = uAmt*clamp(vK-1., 0., 1.), h = HS(vU, lod); vec2 hd = dH(vU, max(edge, soft())); float hx = hd.x, hy = hd.y;
     float lv = uWet*.66, w = uWet > .001 ? smoothstep(lv+.022, lv+.002, h) : 0.; hx *= (1.-w*.97)*uNm.x; hy *= (1.-w*.97)*uNm.x; n = normalize(G-A*(hx*T+hy*B));
-    vec4 c = textureGrad(tC, vU, dx, dy); c.rgb = grade(c.rgb, vU); float j = T4(vU, lod).a; r = clamp(uRough+(mix(c.a, .8, j*max(uJ, 0.))-uMean)*uVar, .05, 1.); m = metal(c.rgb, h);
+    vec4 c = textureGrad(tC, vU, dx, dy); vec4 t4 = T4(vU, lod); float j = t4.a, bare = 1.; r = clamp(uRough+(mix(c.a, .8, j*max(uJ, 0.))-uMean)*uVar, .05, 1.); if (AGED){ vec4 q = tuft(vU, nz(vU, lod), lod), g = age(t4, q, textureLod(tE, vU, 0.).r); c.rgb = aged(c.rgb, g, runs(vU, lod, q), q, vU, lod, r); bare = (1.-g.x)*(1.-g.y); } c.rgb = grade(c.rgb, vU); m = metal(c.rgb, h)*bare;
     a = c.rgb*mix(1., .62, clamp(uWet*1.6, 0., 1.)*(1.-m)); r = mix(r*(1.-.45*uWet), .05+.34*smoothstep(0., .5, j), w); a = mix(a, a*.62, w);
     float Lz = max(dot(G, L), .06); vec2 Lt = vec2(dot(L, T), dot(L, B)); for (int k = 1; k <= 16; k++){ float s = float(k*k)*.0009+.002; sh = min(sh, clamp(1.-(H(vU+Lt*s, lod+float(k)*.09)*A-(h*A+Lz*s))/(s*.5+.006*uAmt*8.+.002), 0., 1.)); }
     ao = 1.-uAo*(1.-ha(vU, h));
@@ -450,10 +482,20 @@ void main(){
   const link = (v, f) => {
     if (!begun.has(v + f)) begin(v, f); const [p, l] = begun.get(v + f), u = {}; begun.delete(v + f); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(l.map(x => gl.getShaderInfoLog(x)).join('') || gl.getProgramInfoLog(p));
     gl.useProgram(p); for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i), k = a.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, a.name); }
-    for (const [k, i] of [['tC', 0], ['tH', 1], ['tE', 2], ['tP', 3], ['tI', 4], ['tS', 5], ['tW', 6], ['tB', 7], ['tD', 8], ['tL', 9], ['tZ', 11], ['tV', 12]]) if (u[k]) gl.uniform1i(u[k], i);
+    for (const [k, i] of [['tC', 0], ['tH', 1], ['tE', 2], ['tP', 3], ['tI', 4], ['tS', 5], ['tW', 6], ['tB', 7], ['tD', 8], ['tL', 9], ['tZ', 11], ['tV', 12], ['tN', 13]]) if (u[k]) gl.uniform1i(u[k], i);
     return { p, u };
   };
-  const KILN = () => ({ make: [VS, MAKE.replace('/*CUB*/', FS.slice(FS.indexOf('vec4 cub('), FS.indexOf('float HS(')))], big: [VS, BIG], fit: [VS, FIT], knot: [VS, KNOT], net: [VS, NET], mix: [VS, MIX] });
+  // The pattern of MatSynth, once for all materials: patches, cushions, fine grain, runs. It repeats with the tile.
+  const PATCH = HEAD + `out vec4 o;
+float rn(vec2 c, float s){ uvec3 p = uvec3(ivec3(c, s)+ivec3(7, 11, 5))*1664525u+1013904223u; p.x += p.y*p.z; p.y += p.z*p.x; p.z += p.x*p.y; p ^= p>>16u; p.x += p.y*p.z; return float(p.x>>8u)/16777216.; }
+float vn(vec2 u, vec2 K, float s){ vec2 g = u*K, i = floor(g), f = g-i; f = f*f*f*(f*(f*6.-15.)+10.); return mix(mix(rn(mod(i, K), s), rn(mod(i+vec2(1, 0), K), s), f.x), mix(rn(mod(i+vec2(0, 1), K), s), rn(mod(i+1., K), s), f.x), f.y); }
+float fb(vec2 u, vec2 K, int n, float s){ float a = .5, t = 0., w = 0.; for (int i = 0; i < n; i++){ t += a*vn(u, K, s+float(i)); w += a; a *= .55; K *= 2.; } return t/w; }
+float cu(vec2 u, float K, float s){ vec2 g = u*K, i = floor(g), f = g-i; float d = 9.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++){ vec2 q = vec2(x, y), c = mod(i+q, K); q += vec2(rn(c, s), rn(c, s+1.))-f; d = min(d, dot(q, q)); } return max(1.-d, 0.); }
+void main(){
+  vec2 u = gl_FragCoord.xy/1024., v = u+(vec2(fb(u, vec2(24), 3, 60.), fb(u, vec2(24), 3, 70.))-.5)*.03;
+  o = vec4(clamp((fb(v, vec2(4), 5, 1.)-.5)*1.5+.5, 0., 1.), .6*cu(v, 72., 20.)+.4*cu(v, 170., 30.), clamp((fb(u, vec2(110), 3, 40.)-.5)*1.4+.5, 0., 1.), clamp((fb(v, vec2(42, 2), 4, 50.)-.5)*1.7+.5, 0., 1.));
+}`;
+  const KILN = () => ({ patch: [VS, PATCH], make: [VS, MAKE.replace('/*CUB*/', FS.slice(FS.indexOf('vec4 cub('), FS.indexOf('float HS(')))], big: [VS, BIG], fit: [VS, FIT], knot: [VS, KNOT], net: [VS, NET], mix: [VS, MIX] });
   const CODE = () => { const cm = FS.slice(FS.indexOf('float comb'), FS.indexOf('vec3 env(')), vm = cm.slice(0, cm.indexOf('vec4 cub')); return { sky: [VS, SKY], pre: [VS, PRE], bg: [VS, BG], ob: [VS2.replace('/*COMMON*/', vm), FS2.replace('/*COMMON*/', cm)], sha: [VS2.replace('/*COMMON*/', vm).replace(/gl_Position = .*/, 'gl_Position = vec4(dot(P, uX)/2.5, dot(P, uY)/2.5, -dot(P, uZ)/4., 1.);'), HEAD + 'void main(){}'] }; };   // same relief code as the other views
   let S3 = null, photo = null, model = null, dark = null;
   const lit = {}, forms = {}; let guest = null;                  // guest: the model somebody brought
@@ -544,11 +586,11 @@ void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(
       const put = (S, id, t, ch1) => { const f = form(id); gl.uniform1i(S.u.uFlat, id === 'floor' ? 1 : 0); gl.uniform4f(S.u.uT, ...t); if (S.u.uChrome) gl.uniform1i(S.u.uChrome, ch1); if (S.u.uTwo) gl.uniform1i(S.u.uTwo, id === 'mine' ? 1 : 0); gl.vertexAttrib1f(4, 1); gl.bindVertexArray(f.va); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); };
       if (!dark) { dark = { t: gl.createTexture(), f: gl.createFramebuffer() }; gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, dark.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1536, 1536); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, dark.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dark.t, 0); }
       gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, dark.t);
-      if (!at) { gl.bindFramebuffer(gl.FRAMEBUFFER, dark.f); gl.viewport(0, 0, 1536, 1536); gl.scissor(0, 0, 1536, 1536); gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, null); const S = S3.sha; gl.useProgram(S.p); gl.uniform3f(S.u.uX, ...lx); gl.uniform3f(S.u.uY, ...ly); gl.uniform3f(S.u.uZ, ...sd); gl.uniform3f(S.u.uB, q.big, q.mid, q.fine); gl.uniform4f(S.u.uHt, ...q.ht); gl.uniform1f(S.u.uJ, q.joint); gl.uniform1f(S.u.uWet, q.wet); gl.uniform1f(S.u.uAmt, q.amt); gl.uniform1f(S.u.uRep, q.tile); meshes.forEach(([id, t]) => id === 'floor' || put(S, id, t)); gl.bindTexture(gl.TEXTURE_2D, dark.t); }      // the scene as the sun sees it
+      if (!at) { gl.bindFramebuffer(gl.FRAMEBUFFER, dark.f); gl.viewport(0, 0, 1536, 1536); gl.scissor(0, 0, 1536, 1536); gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, null); const S = S3.sha; gl.useProgram(S.p); gl.uniform3f(S.u.uX, ...lx); gl.uniform3f(S.u.uY, ...ly); gl.uniform3f(S.u.uZ, ...sd); gl.uniform3f(S.u.uB, q.big, q.mid, q.fine); gl.uniform4f(S.u.uHt, ...q.ht); gl.uniform1f(S.u.uJ, q.joint); gl.uniform1f(S.u.uWet, q.wet); gl.uniform1f(S.u.uAmt, q.amt); gl.uniform1f(S.u.uRep, q.tile); years(S.u, q, m); meshes.forEach(([id, t]) => id === 'floor' || put(S, id, t)); gl.bindTexture(gl.TEXTURE_2D, dark.t); }      // the scene as the sun sees it
       gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(x, y, cw, ch); if (at) gl.scissor(0, 0, 1, 1); else gl.scissor(x, y, cw, ch);
       const set = u => { for (const [k, v] of [['uCam', cam], ['uX', X], ['uY', Y], ['uZ', z], ['uLx', lx], ['uLy', ly], ['uSun', sd], ['uSunC', e.col], ['uB', [q.big, q.mid, q.fine]], ['uBox', BOX[q.form] || [0, 0, 0]]]) if (u[k]) gl.uniform3f(u[k], ...v); for (const [k, v] of [['uAsp', asp], ['uF', F], ['uUp', q.up], ['uRot', q.rot], ['uEx', e.ex * q.ex * (flat ? e.low || 1 : 1)], ['uBlur', q.blur], ['uFloor', q.floor * (e.floor || 1)], ['uJ', q.joint], ['uRough', q.rough == null ? m.mean : q.rough], ['uMean', m.mean], ['uWet', q.wet], ['uMetal', q.metal], ['uAmt', q.amt], ['uRep', q.tile], ['uAo', q.ao], ['uBw', (BOX[q.form] || [1])[0]]]) if (u[k]) gl.uniform1f(u[k], v); if (u.uV) gl.uniform4f(u.uV, x, y, cw, ch); if (u.uNoc) gl.uniform1i(u.uNoc, oc.length); if (u.uOc && oc.length) gl.uniform4fv(u.uOc, oc.flat()); };
       if (!q.chrome && !q.bare && !at) { gl.useProgram(S3.bg.p); set(S3.bg.u); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-      gl.useProgram(S3.ob.p); set(S3.ob.u); both(S3.ob.u, q); gl.uniform1i(S3.ob.u.uShow, q.show); gl.uniform4f(S3.ob.u.uPin, ...q.pin); gl.uniform1i(S3.ob.u.uNb, q.bands.length); if (q.bands.length) gl.uniform1iv(S3.ob.u.uBand, q.bands); gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(S3.ob.p); set(S3.ob.u); both(S3.ob.u, q); years(S3.ob.u, q, m); gl.uniform1i(S3.ob.u.uShow, q.show); gl.uniform4f(S3.ob.u.uPin, ...q.pin); gl.uniform1i(S3.ob.u.uNb, q.bands.length); if (q.bands.length) gl.uniform1iv(S3.ob.u.uBand, q.bands); gl.enable(gl.DEPTH_TEST);
       if (flat && !at) gl.enable(gl.BLEND);                     // far away it melts into the room
       meshes.forEach((o, i) => { if (i) gl.disable(gl.BLEND); if (flat && i === 1) gl.clear(gl.DEPTH_BUFFER_BIT); put(S3.ob, ...o); }); gl.disable(gl.BLEND);
     });
@@ -563,7 +605,7 @@ void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(
   function one(q, m, x, y, cw, ch) {
     [[m.C, 0], [m.H, 1], [m.E, 2], [m.W, 6], [m.V || m.W, 12]].forEach(([t, i]) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
     gl.viewport(x, y, cw, ch); gl.scissor(x, y, cw, ch); gl.uniform4f(U.uV, x, y, cw, ch); gl.uniform1i(U.uMode, q.mode); gl.uniform1i(U.uShow, q.show || 0);
-    gl.uniform3f(U.uB, q.big, q.mid, q.fine); both(U, q); gl.uniform2f(U.uL, q.light[0], q.light[1]); gl.uniform2f(U.uOff, q.off[0], q.off[1]);
+    gl.uniform3f(U.uB, q.big, q.mid, q.fine); both(U, q); years(U, q, m); gl.uniform2f(U.uL, q.light[0], q.light[1]); gl.uniform2f(U.uOff, q.off[0], q.off[1]);
     for (const [n, v] of [['uAmt', q.amt], ['uJ', q.joint], ['uRough', q.rough == null ? m.mean : q.rough], ['uMean', m.mean], ['uWet', q.wet], ['uMetal', q.metal], ['uRep', q.rep], ['uZoom', q.zoom], ['uAo', q.ao]]) gl.uniform1f(U[n], v);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -602,7 +644,7 @@ void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(
   // ---- What the page can ask for.
   const kept = [new Float32Array(E * E)], facts = () => Object.fromEntries(Object.entries(M).map(([k, m]) => [k, { mean: m.mean, up: m.up[0] ? m.up.join() : '0', read: m.read || '', n: m.n, made: [...m.made], here: Object.keys(m.sizes).map(Number) }])); let ask = null;
   const api = {
-    async load(ball) { model = await unpack(ball); await built(); ({ p: prog, u: U } = link(VS, FS)); heat('make', [gl.SRGB8_ALPHA8, gl.R16F]); heat('knot', [gl.R16F]); setTimeout(() => { heat('big', [gl.RGB10_A2]); heat('fit', [gl.RGB10_A2]); const t = blank(10, gl.RGBA8, 16, 16, true); free([now(raise(t, 16, 16, 1, 1, true)), t]); }, 1500); },
+    async load(ball) { model = await unpack(ball); await built(); ({ p: prog, u: U } = link(VS, FS)); pattern(); heat('make', [gl.SRGB8_ALPHA8, gl.R16F]); heat('knot', [gl.R16F]); setTimeout(() => { heat('big', [gl.RGB10_A2]); heat('fit', [gl.RGB10_A2]); const t = blank(10, gl.RGBA8, 16, 16, true); free([now(raise(t, 16, 16, 1, 1, true)), t]); }, 1500); },
     scene, stroke,
     around(e) { const i = ENVS.findIndex(q => q.id === 'mine'), l = lit.mine; if (i >= 0) ENVS.splice(i, 1); if (l) { gl.deleteTexture(l.P); gl.deleteTexture(l.I); delete lit.mine; } if (e) ENVS.push(e); },      // the light somebody brought, always the last one
     async model(V, X, info) { if (!V) return turn = turn.catch(() => {}).then(() => { lose('mine'); guest = null; }); const g = { V, X, info }; await (turn = turn.catch(() => {}).then(async () => { const was = guest; lose('mine'); guest = g; try { const s = soak(g); while (!s.next().done) await calm(); if (gl.getError()) throw Error('This model does not fit on this graphics card'); } catch (e) { lose('mine'); guest = was; throw e; } })); return info; },
@@ -660,11 +702,12 @@ void main(){ vec3 q = (p+n*.012-uM)/uR; float c = dot(n, uZ); v = c > 0. ? vec2(
   // ---- The page's side.
   const SURF = [{ id: 'slate', name: 'Clay', d: '', x: 0, y: 0, set: { amt: 0, big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0 } }];
   // Slider positions (0 to 100) to shader values.
-  const NEW = { read: '', up: 0, upk: 100, con: 100, hue: 0, temp: 0, tint: 0, even: 0, wS: [0, 0], wM: [0, 0], wH: [0, 0], lo: 0, hi: 100, inv: 0, nstr: 100, nsoft: 0, ngl: 1, vary: 100, rinv: 0, mwhere: 0, mthr: 55, msoft: 12, aow: 50 };
+  const NEW = { syn: 0, moss: 20, dust: 30, worn: 35, run: 20, wseed: 0, read: '', up: 0, upk: 100, con: 100, hue: 0, temp: 0, tint: 0, even: 0, wS: [0, 0], wM: [0, 0], wH: [0, 0], lo: 0, hi: 100, inv: 0, nstr: 100, nsoft: 0, ngl: 1, vary: 100, rinv: 0, mwhere: 0, mthr: 55, msoft: 12, aow: 50 };
   const wheel = ([x, y]) => [0, 2.0944, 4.18879].map(a => x * Math.cos(a) + y * Math.sin(a));   // a point on a color wheel as push on red, green, blue
   const extra = o => { const s = { ...NEW, ...o }; return { ht: [s.inv ? 1 : 0, s.lo / 100, s.hi / 100, 0], nm: [s.nstr / 100, s.nsoft / 100 * 4.5, s.ngl ? 1 : -1, 0], mt: [s.mwhere, s.mthr / 100, .01 + s.msoft / 100 * .4], vary: .9 * s.vary / 100 * (s.rinv ? -1 : 1), aor: 2.4 + s.aow / 100 * 4.4,
     cc: [(s.sat ?? 100) / 100, (s.gain ?? 100) / 100, s.con / 100, s.hue * Math.PI / 180, s.temp / 100, s.tint / 100, s.even / 100, 0, ...wheel(s.wS).map(v => v * .16), 0, ...wheel(s.wM).map(v => 2 ** (v * .8)), 0, ...wheel(s.wH).map(v => 2 ** (v * .7)), 0] }; };
-  const cook = s => ({ ...extra(s), amt: s.amt / 100 * .14, big: s.big / 100, mid: s.mid / 100, fine: s.fine / 100, joint: s.joint / 100, rough: s.rough / 100, wet: s.wet / 100, metal: s.metal / 100, ao: (s.ao ?? 100) / 100 });
+  const years = o => { const s = { ...NEW, ...o }, k = s.wseed; return s.syn ? { we: [s.moss, s.dust, s.worn, s.run].map(v => v / 100), ws: [k * .6180 % 1, k * .4142 % 1] } : {}; };      // MatSynth switched off leaves no trace at all
+  const cook = s => ({ ...extra(s), ...years(s), amt: s.amt / 100 * .14, big: s.big / 100, mid: s.mid / 100, fine: s.fine / 100, joint: s.joint / 100, rough: s.rough / 100, wet: s.wet / 100, metal: s.metal / 100, ao: (s.ao ?? 100) / 100 });
   const ENVS = [
     { id: 'studio', name: 'Studio', dir: [-.62, .55, .56], col: [1.5, 1.45, 1.36], ex: 1.0, low: .5, floor: .085 },
     { id: 'photo', name: 'Your photo', dir: [-.75, .45, .48], col: [1.0, 1.1, 1.15], ex: 1.05 },

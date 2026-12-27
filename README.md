@@ -12,16 +12,16 @@ Everything runs on your computer: no account, no cloud, one program of about 2 M
 
 The download is on the [releases](../../releases) page.
 
-1. Download `Relief-v1.0.0.zip`, or the newest version there, and unzip it where you like.
+1. Download `Relief-v1.1.0.zip`, or the newest version there, and unzip it where you like.
 2. Run `Relief.exe`. There is no installer.
 
 The program is not signed, so Windows may say "Windows protected your PC" the first time. Press "More info", then "Run anyway". Do this only with a file from this page.
 
 **Needs:** a graphics card that runs WebGL 2, and Microsoft Edge WebView2. WebView2 is part of Windows 11 and of most Windows 10; if it is missing, get it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-**Update:** close Relief and replace `Relief.exe`. Your materials and settings stay.
+**Update:** close Relief and replace `Relief.exe` with the one of the newest zip. Your materials and settings stay, and the materials you already have keep their look.
 
-**Remove:** delete `Relief.exe` and the folder `%LOCALAPPDATA%\Relief`. Your saved materials are in `Documents\Relief`: delete it only if you do not want them any more.
+**Remove:** delete `Relief.exe` and the folder `%LOCALAPPDATA%\Relief`. That folder holds your settings and the materials you have not saved: save first what you want to keep. Your saved materials are in `Documents\Relief`: delete it only if you do not want them any more.
 
 **A problem?** Write it in the [issues](../../issues), with the photo if you can share it.
 
@@ -37,6 +37,14 @@ Four surfaces from three real photos: the part that was chosen, then color, heig
 | [![Venetian paving](docs/small/venetian-paving.jpg)](docs/previews/venetian-paving_shader-ball_studio.jpg) | [![Old stone wall](docs/small/old-stone-wall.jpg)](docs/previews/old-stone-wall_cube_noon.jpg) |
 
 Click any picture of this page for its large version. More in [docs/previews](docs/previews).
+
+## MatSynth
+
+[![The same rock without and with MatSynth](docs/matsynth.jpg)](docs/matsynth_4k.jpg)
+
+New in 1.1.0. A photo shows a surface on one day. MatSynth adds the years: moss in the damp hollows, dust where nothing washes it away, edges worn light, dark streaks below the joints. It reads the relief of your own material to know where each one belongs, so a brick wall gets moss in its joints and a rock in its cracks. Color, height, normal, roughness and metal change together, the tile still repeats without a seam, and every size and export has it.
+
+It is a box at the top right of the Material screen, ticked for every new material. Advanced opens its four sliders, Moss, Dust, Worn edges and Streaks, and lays the patches elsewhere. It works on any surface; where it starts depends on what the surface is, and wood, plants, metal, paint and fabric start without moss. Untick it and you have the material of the photo alone again. The maps further up on this page were made without it.
 
 ## Use
 
@@ -60,6 +68,8 @@ The complete source is here to read, build and change for your own use: [how Rel
 ## Credits
 
 Inspired by how [Caldera](https://github.com/gokayfem/caldera) and [GLSL Studies](https://github.com/gokayfem/glsl-studies) by gokayfem build materials from layers. The code here is our own.
+
+MatSynth is inspired by the weathering of [Mapsynth](https://github.com/xirtus/Mapsynth) by xirtus: moisture, dust, wear and moss that follow from the shape. It is written anew for the maps of a photo, without code or presets of that project, and is not made or approved by its author.
 
 The photos of the examples are White Cliff Top, Red Wall, Roofless Ruins and Rhodes Memorial by Greg Zaal and Rico Cilliers, from [Poly Haven](https://polyhaven.com), CC0. The object of the 3D view is the shader ball of [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) (Apache License 2.0).
 

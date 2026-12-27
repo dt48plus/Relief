@@ -1,6 +1,6 @@
 [package]
 name = "relief"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "Relief: a photo becomes a material"
 authors = ["Ilhan Turan"]

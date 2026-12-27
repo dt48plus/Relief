@@ -2,9 +2,9 @@
 // Every tool uses the same functions as the buttons: the window shows what happens, and Undo takes it back. Nothing here deletes.
 (() => {
   const s = () => app.state, wait = ms => new Promise(r => setTimeout(r, ms)), stop = t => { throw Error(t); }, px = t => parseInt(t) * 1024, K = n => n / 1024 + 'K';
-  const KEYS = { relief: 'amt', large_shapes: 'big', medium_shapes: 'mid', fine_grain: 'fine', low_point: 'lo', high_point: 'hi', flip_relief: 'inv', height_reading: 'read', roughness: 'rough', roughness_variation: 'vary', flip_roughness: 'rinv', wetness: 'wet', metal: 'metal', normal_strength: 'nstr', normal_softness: 'nsoft', normal_format: 'ngl', ao: 'ao', ao_width: 'aow', brightness: 'gain', contrast: 'con', saturation: 'sat', hue: 'hue', warmth: 'temp', tint: 'tint', even_light: 'even', upscaler: 'up', upscaler_strength: 'upk' };
+  const KEYS = { relief: 'amt', large_shapes: 'big', medium_shapes: 'mid', fine_grain: 'fine', low_point: 'lo', high_point: 'hi', flip_relief: 'inv', height_reading: 'read', roughness: 'rough', roughness_variation: 'vary', flip_roughness: 'rinv', wetness: 'wet', metal: 'metal', normal_strength: 'nstr', normal_softness: 'nsoft', normal_format: 'ngl', ao: 'ao', ao_width: 'aow', brightness: 'gain', contrast: 'con', saturation: 'sat', hue: 'hue', warmth: 'temp', tint: 'tint', even_light: 'even', upscaler: 'up', upscaler_strength: 'upk', matsynth: 'syn', moss: 'moss', dust: 'dust', worn_edges: 'worn', streaks: 'run', matsynth_pattern: 'wseed' };
   const TONE = { exposure: 'ex', contrast: 'con', highlights: 'hi', shadows: 'lo', warmth: 'temp', tint: 'tint', saturation: 'sat' }, LOCK = { color: 'gC', height: 'gH', roughness: 'gR' };
-  const WORDS = { flip_relief: [false, true], flip_roughness: [false, true], normal_format: ['DirectX', 'OpenGL'], upscaler: ['off', 'clean', 'detail'] };
+  const WORDS = { flip_relief: [false, true], flip_roughness: [false, true], matsynth: [false, true], normal_format: ['DirectX', 'OpenGL'], upscaler: ['off', 'clean', 'detail'] };
   const into = (n, v) => n === 'height_reading' ? (v === 'first' ? '' : v) : WORDS[n] ? WORDS[n].indexOf(v) : v, back = (n, v) => n === 'height_reading' ? v || 'first' : WORDS[n] ? WORDS[n][v] : v;
 
   async function calm() {                                        // until the window has nothing left to do
