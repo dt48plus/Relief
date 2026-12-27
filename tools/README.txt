@@ -14,12 +14,14 @@ WebView2 is part of Windows 11 and of most Windows 10. If it is missing, Relief 
 https://developer.microsoft.com/microsoft-edge/webview2/
 
 UPDATE
-Close Relief and replace Relief.exe. Your materials and settings stay.
+Close Relief, download the newest zip and replace your Relief.exe with the one in it:
+https://github.com/dt48plus/Relief/releases
+Your materials and settings stay.
 
 REMOVE
 Delete Relief.exe and the folder %LOCALAPPDATA%\Relief (settings, and materials that
-were not saved). Your saved materials are in Documents\Relief: delete that folder only
-if you do not want them any more.
+were not saved). Your saved materials are in Documents\Relief, or in the library folder you
+chose: delete that folder only if you do not want them any more.
 
 HELP AND GUIDE
 https://github.com/dt48plus/Relief

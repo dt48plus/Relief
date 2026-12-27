@@ -21,7 +21,7 @@ The program is not signed, so Windows may say "Windows protected your PC" the fi
 
 **Update:** close Relief and replace `Relief.exe` with the one of the newest zip. Your materials and settings stay, and the materials you already have keep their look.
 
-**Remove:** delete `Relief.exe` and the folder `%LOCALAPPDATA%\Relief`. That folder holds your settings and the materials you have not saved: save first what you want to keep. Your saved materials are in `Documents\Relief`: delete it only if you do not want them any more.
+**Remove:** delete `Relief.exe` and the folder `%LOCALAPPDATA%\Relief`. That folder holds your settings and the materials you have not saved: save first what you want to keep. Your saved materials are in `Documents\Relief`, or in the library folder you chose: delete that one only if you do not want them any more.
 
 **A problem?** Write it in the [issues](../../issues), with the photo if you can share it.
 

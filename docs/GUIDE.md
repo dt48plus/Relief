@@ -29,7 +29,7 @@ Press Advanced for its sliders:
 - *Worn edges* makes what sticks out lighter and smoother.
 - *Streaks* are the dark runs that water leaves below hollows and joints. They run down the picture: leave them at 0 for a floor.
 
-Relief chooses the first values from what the surface looks like: stone gets all four, ground no streaks, wood, metal and paint no moss, fabric a little dust and wear, plants only a little dust. "Another one" beside Pattern puts the patches somewhere else. The color settings work on top of it, and Regenerate keeps it as it is. A surface that is nearly flat gets little of it, because there are few hollows to follow.
+Relief chooses the first values from what the surface looks like: stone gets all four, ground no streaks, wood, metal and paint no moss, fabric only a little dust and wear, plants only a little dust. "Another one" beside Pattern puts the patches somewhere else. The color settings work on top of it, and Regenerate keeps it as it is. A surface that is nearly flat gets little of it, because there are few hollows to follow.
 
 ## Resolution
 
@@ -57,7 +57,7 @@ The gear at the top right: what a new material starts with, the object and the l
 
 ## Files
 
-Each saved material has a folder in `Documents\Relief`: its settings, the pixels of the photo it was made from, a picture, and the maps you export (`1K`, `2K`, `4K`, `8K`). Materials that are not saved yet wait in `%LOCALAPPDATA%\Relief`. A deleted material goes to the Recycle Bin.
+Each saved material has a folder in `Documents\Relief`, or in the library folder you chose in the settings: its settings, the pixels of the photo it was made from, a picture, and the maps you export (`1K`, `2K`, `4K`, `8K`). Materials that are not saved yet wait in `%LOCALAPPDATA%\Relief`. A deleted material goes to the Recycle Bin.
 
 ## Export
 
