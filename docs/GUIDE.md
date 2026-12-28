@@ -39,9 +39,15 @@ Relief chooses the first values from what the surface looks like: stone gets all
 
 When the photo has fewer pixels than the maps, "Apply upscaler" enlarges it first. *Clean* sharpens what is there. *Detail* also adds grain in the style of the surface. Strength goes from 0 to 200; 100 follows how blurred the photo is.
 
+## Joints
+
+On bricks, tiles and slabs Relief looks for the lines between the pieces and makes them low, whatever their color. When it finds them, the settings of the Height map have a Joints slider: 100 is deep, 0 is level, below 0 they stand out. A dark brick and a hole look alike in a photo: a missing brick may come out too high, Lower paints it down.
+
+A material made before 28 December 2026 keeps the height it had, without this slider. Make it again from the photo to get the joints.
+
 ## Regenerate
 
-Reads the height from the photo again in another way: by color, by dark or bright pieces, flat with cracks, and more. The four pictures show the material on the left and its height on the right; "Before" is what you had. The first try stays the most probable: press Regenerate when it looks wrong, not to look for a better one each time.
+Reads the height from the photo again in another way: by joints, by color, by dark or bright pieces, flat with cracks, and more. The four pictures show the material on the left and its height on the right; "Before" is what you had. The first try stays the most probable: press Regenerate when it looks wrong, not to look for a better one each time.
 
 ## Your own model
 

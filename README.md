@@ -29,7 +29,7 @@ The program is not signed, so Windows may say "Windows protected your PC" the fi
 
 [![From the photo to color, height, normal and roughness](docs/photo_to_maps.jpg)](docs/photo_to_maps_4k.jpg)
 
-Four surfaces from three real photos: the part that was chosen, then color, height, normal and roughness as Relief made them. The maps are not retouched. The colors of the first and the last photo were adjusted with the photo settings of the program: the last one was taken at dusk.
+Four surfaces from three real photos: the part that was chosen, then color, height, normal and roughness as Relief made them. The maps are not retouched. The colors of the first and the last photo were adjusted with the photo settings of the program: the last one was taken at dusk. These examples are from version 1.0.0.
 
 | | |
 |---|---|
@@ -45,6 +45,14 @@ Click any picture of this page for its large version. More in [docs/previews](do
 New in 1.1.0. A photo shows a surface on one day. MatSynth adds the years: moss in the damp hollows, dust where nothing washes it away, edges worn light, dark streaks below the joints. It reads the relief of your own material to know where each one belongs, so a brick wall gets moss in its joints and a rock in its cracks. Color, height, normal, roughness and metal change together, the tile still repeats without a seam, and every size and export has it.
 
 It is a box at the top right of the Material screen, ticked for every new material. Advanced opens its four sliders, Moss, Dust, Worn edges and Streaks, and lays the patches elsewhere. It works on any surface; where it starts depends on what the surface is, and wood, plants, metal, paint and fabric start without moss. Untick it and you have the material of the photo alone again. The first picture of this page has it; the maps and the examples under that one were made without it.
+
+## Joints
+
+[![The height of the same wall in 1.0.0 and in 1.1.0](docs/joints.jpg)](docs/joints_4k.jpg)
+
+Also new in 1.1.0. One photo does not say what is high and what is low: pale mortar could come out above the bricks, and a pale brick above its neighbors. Relief now looks for the lines that cut a surface into pieces, pale or dark, and lays them low. The shape of each brick then comes from its own grain, not from its color. The strength of the relief also follows the photo, where every stone surface was given the same steepness before.
+
+Where joints are found, the Height settings have a slider for them, from raised to deep. Not every wall is found: joints that are very wide or often broken keep the reading of before, and Regenerate offers others. The materials you already have keep their look.
 
 ## Use
 

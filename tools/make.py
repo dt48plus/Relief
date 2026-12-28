@@ -15,9 +15,9 @@ def out(name, s): (A / name).write_text(s, 'utf8', newline='\n'); print(f'{name:
 cut = put((M / 'cut.js').read_text('utf8'),
     ("  // The samples come as two sheets of 512 pixel squares", """  // For the disk: the pixels of a square leave as they are, and make the same material again when they come back.
   const crop = q => { const [p, quad] = only(mine, q); return { ...p, quad }; };
-  async function again(file, q, kind) {
+  async function again(file, q, kind, v) {
     const b = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), x = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const P = { px: x.getImageData(0, 0, b.width, b.height).data, w: b.width, h: b.height }; b.close();
-    const o = now(steps(P, q, kind)); if (o.big) o.big.photo = P; return o;
+    const o = now(steps(P, q, kind, v)); if (o.big) o.big.photo = P; return o;
   }
   const plain = () => { const n = 512, f = v => new Float32Array(n * n).fill(v); return now(given({ rgb: new Uint8Array(n * n * 4).fill(150), h: f(.55), r: f(.5), j: f(0), n })); };      // grey clay: what the 3D view shows before the first material
   // The samples come as two sheets of 512 pixel squares"""),
@@ -39,7 +39,7 @@ pbr = put((M / 'pbr.js').read_text('utf8'),
     draw(jobs) {"""),
     ("const files = Promise.all([color, data].map(file)).then(f => CUT.run('deal', f)), ball", "const files = Promise.resolve(), ball"),
     ("ready = n => CUT.run('sample', [names.indexOf(n)])", "ready = () => CUT.run('plain', [])"),
-    ("joints: id => id === 'slate'", "joints: () => false"),
+    ("(id === 'slate' || !names.includes(id))", "!names.includes(id)"),
     ("    grow: (id, size, tell) => call('grow'", """    strip: (...a) => call('strip', a), strokes: h => call('dump', [h]), given(a) { const h = ++last; send('fill', [h, a]); return h; }, snap: (cells, W, H = W, kind = 'paint') => call('draw', [[{ kind, W, H, fine: 1, once: 1, cells }]]),      // for the disk
     grow: (id, size, tell) => call('grow'"""))
 a = pbr.index('  const SURF = ['); b = pbr.index('\n', pbr.index('  ].map(([id, name, poly', a)); pbr = pbr[:a] + "  const SURF = [{ id: 'slate', name: 'Clay', d: '', x: 0, y: 0, set: { amt: 0, big: 100, mid: 100, fine: 100, sat: 100, gain: 100, ao: 100, wet: 0, metal: 0, joint: 0 } }];" + pbr[b:]      # no sample photo, no samples
@@ -51,7 +51,7 @@ page = (M / 'src/MenuStart.dc.html').read_text('utf8'); js = page[page.index('cl
 js = put(js,
     ("Promise.all([PBR.load('@COLOR@', '@DATA@'), PBR.scene('@SCENE@')])", "Promise.all([PBR.load(), PBR.scene(this.sky())])"),
     ("CUT.run('take', [s.quad, s.kind], at => tell(at * .9)).then(async made => {", "const had = CUT.run('crop', [s.quad]), taken = CUT.run('take', [s.quad, s.kind], at => tell(at * .9)); taken.then(async made => {"),
-    ("one = { id, mat, name, more: {},", "one = { id, key: this.born({ mat, name, kind: s.kind, set: { ...kind.set, amt: made.amt, up: s.better, upk: s.betterK }, real: made.real }, had), mat, name, more: {},"),
+    ("one = { id, mat, name, more: {},", "one = { id, key: this.born({ mat, name, kind: s.kind, set: { ...kind.set, amt: made.amt, eng: made.v, up: s.better, upk: s.betterK }, real: made.real }, had), mat, name, more: {},"),
     ("    const ball = (k, l) => {", "    const ball = (k, l) => { if (l && !PBR.has(l.mat)) return this.still(k, l);"))
 js = js.replace("libPath: 'Documents\\\\Relief'", 'libPath: this.ROOT').replace("'Documents\\\\Relief\\\\'", "this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief\\\\'", "'Folder: ' + this.ROOT + '\\\\'").replace("'Folder: Documents\\\\Relief'", "'Folder: ' + this.ROOT").replace("'@SCENE@'", 'null'); left = re.findall(r'.{0,40}(?:Documents|@[A-Z]+@).{0,40}', js)
 if left: sys.exit(f'still from the mockup: {left}')
